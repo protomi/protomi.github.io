@@ -1,0 +1,38 @@
+Copyright (c) 2026 Michele Miccinesi
+
+Questo sito contiene due tipi di materiale, con due licenze diverse.
+
+1. CONTENUTI DIDATTICI (testi, problemi, domande, note, disegni e illustrazioni)
+
+   Licenza Creative Commons Attribuzione - Non commerciale - Condividi allo
+   stesso modo 4.0 Internazionale (CC BY-NC-SA 4.0).
+   Testo completo: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.it
+
+   Puoi copiarli e adattarli per scopi non commerciali, citando l'autore
+   (Michele Miccinesi) e distribuendo i lavori derivati con la stessa licenza.
+
+2. CODICE (HTML, CSS e JavaScript delle pagine)
+
+   MIT License
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+I caratteri tipografici (Luckiest Guy, Bricolage Grotesque, Atkinson Hyperlegible,
+IBM Plex Mono) sono caricati da Google Fonts con le rispettive licenze (SIL Open
+Font License) e non sono coperti da questo file.

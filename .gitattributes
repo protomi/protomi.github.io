@@ -1,0 +1,7 @@
+# Fine riga Unix (LF) per tutti i file di testo, anche su Windows
+* text=auto eol=lf
+
+# Binari
+*.png binary
+*.jpg binary
+*.pdf binary

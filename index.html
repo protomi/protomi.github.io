@@ -1,0 +1,1279 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Manbassa</title>
+<meta name="description" content="Chi studia oggi? Scegli la tua lettera ed entra nella giungla della matematica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Pagina iniziale: una giungla a tutto schermo. Dietro il cielo e gli alberi (canvas #bg),
+   in mezzo le lettere degli studenti (SVG, si muovono con la fisica), davanti gli animali (#fg).
+   Di giorno nel tema chiaro, di notte (lucciole e luna) nel tema scuro. */
+:root {
+  --out: #2b1b3d;
+  --sign: #b9773a;
+  --sign-dark: #7a4a1f;
+  --sign-text: #fff6e3;
+  --title: #ffffff;
+  --sky: #7fd6ff;
+  --font-fun: "Luckiest Guy", "Arial Black", Impact, system-ui, sans-serif;
+  --font-body: "Atkinson Hyperlegible", Verdana, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --sky: #0b1734; --sign: #8a5a2c; --sign-dark: #4f3015; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --sky: #0b1734; --sign: #8a5a2c; --sign-dark: #4f3015; color-scheme: dark; }
+
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--sky); font-family: var(--font-body); -webkit-tap-highlight-color: transparent; }
+#scene { position: fixed; inset: 0; overflow: hidden; touch-action: manipulation; }
+#scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#bg { z-index: 0; }
+#letters { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+#letters .letter { pointer-events: auto; }
+#fg { pointer-events: none; z-index: 3; }
+
+.letter {
+  position: absolute;
+  display: block;
+  transform-origin: 50% 100%;
+  cursor: pointer;
+  will-change: transform;
+  text-decoration: none;
+  outline: none;
+}
+.letter svg { display: block; overflow: visible; }
+.letter text { font-family: var(--font-fun); paint-order: stroke; stroke-linejoin: round; }
+
+.title {
+  position: absolute;
+  left: 0; right: 0;
+  top: max(16px, env(safe-area-inset-top, 0px));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  padding-inline: 16px;
+  z-index: 2;
+}
+.title h1 {
+  margin: 0;
+  font-family: var(--font-fun);
+  font-weight: 400;
+  font-size: clamp(30px, 7vmin, 76px);
+  letter-spacing: 0.02em;
+  color: var(--title);
+  text-align: center;
+  line-height: 1.1;
+  -webkit-text-stroke: 0.06em var(--out);
+  paint-order: stroke fill;
+  text-shadow: 0 0.07em 0 var(--out);
+}
+.title h1 span { display: inline-block; animation: hop 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * 0.09s); }
+.title h1 .sp { width: 0.35em; }
+@keyframes hop {
+  0%, 60%, 100% { transform: translateY(0) rotate(0deg); }
+  70% { transform: translateY(-0.18em) rotate(-4deg); }
+  80% { transform: translateY(0) rotate(3deg); }
+}
+
+#signs { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.sign {
+  position: absolute;
+  transform: translateX(-50%) rotate(var(--tilt, -2deg));
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-decoration: none;
+}
+.sign .board {
+  padding: 0.35em 0.8em 0.3em;
+  border: 3px solid var(--out);
+  border-radius: 10px;
+  background: repeating-linear-gradient(0deg, var(--sign) 0 9px, var(--sign-dark) 9px 11px);
+  color: var(--sign-text);
+  font-family: var(--font-fun);
+  font-size: clamp(14px, 2.6vmin, 26px);
+  letter-spacing: 0.03em;
+  max-width: var(--sign-max, 60vw);
+  text-align: center;
+  line-height: 1.15;
+  text-wrap: balance;
+  text-shadow: 0 2px 0 var(--out);
+  box-shadow: 0 4px 0 var(--out);
+}
+.sign .post { width: 10px; height: clamp(14px, 3vmin, 34px); background: var(--sign-dark); border: 3px solid var(--out); border-top: none; }
+.sign:focus-visible .board, .sign:hover .board { transform: scale(1.06); }
+.sign:focus-visible { outline: none; }
+.sign:focus-visible .board { box-shadow: 0 0 0 4px #fff, 0 0 0 7px var(--out); }
+
+.foot {
+  position: absolute;
+  right: 12px;
+  bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  z-index: 4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title h1 span { animation: none; }
+}
+
+</style>
+</head>
+<body>
+<div id="scene">
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div id="letters"></div>
+  <canvas id="fg" aria-hidden="true"></canvas>
+  <header class="title">
+    <h1 aria-label="Chi studia oggi?"></h1>
+  </header>
+  <nav id="signs" aria-label="Studenti"></nav>
+  <footer class="foot">Manbassa · © 2026 Michele Miccinesi</footer>
+</div>
+<script>
+/* Gli studenti della pagina iniziale. Per aggiungerne uno basta una riga.
+   href: dove porta la lettera (null = pagina non ancora pronta). */
+window.STUDENTS = [
+  { letter: 'B', color: '#ff8a1f', dark: '#c4560a', href: 'officine/fractions.html', sign: 'Officina delle frazioni' },
+  { letter: 'M', color: '#8b5cf6', dark: '#5b2fc2', href: null, sign: 'Presto!' },
+];
+
+</script>
+<script>
+/* Pagina iniziale: la giungla.
+   - Le lettere degli studenti stanno in piedi sull'erba e hanno una piccola fisica
+     (saltano, rimbalzano, si schiacciano, tornano al loro posto).
+   - Gli animali arrivano a turno e giocano con le lettere: il pappagallo le becca, la scimmia
+     le fa dondolare, la rana ci salta sopra, il serpente ci striscia sopra, l'elefante le
+     annaffia, lo pterodattilo se ne porta via una.
+   - Ogni tanto arriva il T-rex: BUM BUM, ruggisce, pesta il terreno (tutto salta) e prova a
+     mangiare una lettera. Poi la sputa.
+   - Toccando un animale reagisce; toccando una lettera (o il suo cartello) si entra. */
+(function () {
+  'use strict';
+  const TAU = Math.PI * 2;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+  const isNight = () => {
+    const t = document.documentElement.getAttribute('data-theme');
+    return t ? t === 'dark' : darkMQ.matches;
+  };
+  const OUT = '#2b1b3d';
+  const FONT = '"Luckiest Guy", "Arial Black", Impact, sans-serif';
+  const SVGNS = 'http://www.w3.org/2000/svg';
+
+  const scene = document.getElementById('scene');
+  const bg = document.getElementById('bg'), fg = document.getElementById('fg');
+  const cb = bg.getContext('2d'), cf = fg.getContext('2d');
+  const lettersBox = document.getElementById('letters'), signsBox = document.getElementById('signs');
+  let W = 0, H = 0, DPR = 1, U = 4, GY = 0, G = 2500;
+  let T = 0, shakeAmp = 0, last = performance.now();
+
+  // ---------- titolo ----------
+  const h1 = document.querySelector('.title h1');
+  [...'Chi studia oggi?'].forEach((ch, i) => {
+    const sp = document.createElement('span');
+    sp.setAttribute('aria-hidden', 'true');
+    if (ch === ' ') { sp.className = 'sp'; sp.textContent = ' '; } else sp.textContent = ch;
+    sp.style.setProperty('--i', i);
+    h1.append(sp);
+  });
+
+  // ---------- disegno: aiuti ----------
+  function ell(c, x, y, rx, ry, rot = 0) { c.beginPath(); c.ellipse(x, y, Math.abs(rx), Math.abs(ry), rot, 0, TAU); }
+  function circ(c, x, y, r) { c.beginPath(); c.arc(x, y, Math.abs(r), 0, TAU); }
+  function fs(c, fill, lw) { c.fillStyle = fill; c.fill(); c.lineWidth = lw || U * 0.42; c.strokeStyle = OUT; c.stroke(); }
+  function thick(c, pts, w, color) {
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath();
+    pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
+    c.strokeStyle = OUT; c.lineWidth = w + U * 0.85; c.stroke();
+    c.strokeStyle = color; c.lineWidth = w; c.stroke();
+  }
+  function tri(c, a, b, d, fill) {
+    c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.closePath();
+    c.fillStyle = fill; c.fill(); c.lineWidth = U * 0.2; c.strokeStyle = OUT; c.stroke();
+  }
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  }
+  const quad = (x0, y0, x1, y1, x2, y2, t) => [(1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * x1 + t * t * x2, (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * y1 + t * t * y2];
+
+  // ---------- fumetti e particelle ----------
+  const bubbles = [], parts = [];
+  function bubble(text, x, y, o = {}) {
+    if (bubbles.length > 14) bubbles.shift();
+    bubbles.push({ text, x, y, t: 0, life: o.life || 1.3, size: o.size || U * 3, color: o.color || '#ffffff' });
+  }
+  function drawBubbles(c, dt) {
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const b = bubbles[i];
+      b.t += dt;
+      if (b.t > b.life) { bubbles.splice(i, 1); continue; }
+      const k = b.t / b.life, pop = Math.min(1, b.t / 0.12);
+      const sc = (0.55 + 0.45 * pop) * (k > 0.8 ? 1 - (k - 0.8) * 2.5 : 1);
+      c.font = `${b.size}px ${FONT}`;
+      const tw = c.measureText(b.text).width, pw = tw + b.size * 1.0, ph = b.size * 1.5;
+      const x = clamp(b.x, pw / 2 + 8, W - pw / 2 - 8), y = clamp(b.y - b.t * U * 4, ph, H - ph);
+      c.save();
+      c.translate(x, y); c.scale(sc, sc); c.rotate(Math.sin(b.t * 7) * 0.05);
+      roundRect(c, -pw / 2, -ph / 2, pw, ph, ph * 0.45);
+      fs(c, b.color, U * 0.45);
+      c.fillStyle = OUT; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(b.text, 0, b.size * 0.08);
+      c.restore();
+    }
+  }
+  function part(p) {
+    if (parts.length > 260) parts.shift();
+    parts.push(Object.assign({ t: 0, life: 1, g: G * 0.6, vx: 0, vy: 0, r: U, color: '#ffffff', kind: 'dot', rot: 0, vr: 0 }, p));
+  }
+  function dust(x, y, n) {
+    const col = isNight() ? '#8f8173' : '#ead7ae';
+    for (let i = 0; i < n; i++) part({ x: x + rand(-U * 5, U * 5), y, vx: rand(-U * 25, U * 25), vy: rand(-U * 30, -U * 6), g: G * 0.05, r: rand(U, U * 2.4), color: col, life: rand(0.5, 1), kind: 'dust' });
+  }
+  const LEAF = ['#3fb54a', '#7fd14a', '#2b9a45', '#b7e04a'];
+  function leaves(n) {
+    for (let i = 0; i < n; i++) part({ x: rand(0, W), y: rand(-U * 5, H * 0.25), vx: rand(-U * 8, U * 8), vy: rand(U * 5, U * 15), g: G * 0.012, r: rand(U * 1, U * 1.8), color: pick(LEAF), life: rand(2.5, 4), kind: 'leaf', rot: rand(0, TAU), vr: rand(-3, 3) });
+  }
+  function drawParts(c, dt) {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.t += dt;
+      if (p.t > p.life) { parts.splice(i, 1); continue; }
+      p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      const k = p.t / p.life;
+      c.save();
+      if (p.kind === 'dust') {
+        c.globalAlpha = 0.7 * (1 - k);
+        circ(c, p.x, p.y, p.r * (1 + k * 1.5)); c.fillStyle = p.color; c.fill();
+      } else if (p.kind === 'drop') {
+        c.globalAlpha = 1 - k * 0.6;
+        ell(c, p.x, p.y, p.r * 0.7, p.r, Math.atan2(p.vy, p.vx) - Math.PI / 2); c.fillStyle = p.color; c.fill();
+      } else if (p.kind === 'leaf') {
+        c.globalAlpha = k > 0.85 ? (1 - k) / 0.15 : 1;
+        c.translate(p.x + Math.sin(p.t * 3) * U * 2, p.y); c.rotate(p.rot);
+        ell(c, 0, 0, p.r * 1.6, p.r * 0.7); fs(c, p.color, U * 0.25);
+      } else {
+        c.globalAlpha = 1 - k;
+        circ(c, p.x, p.y, p.r); c.fillStyle = p.color; c.fill();
+      }
+      c.restore();
+    }
+  }
+  function shake(a) { if (!REDUCE) shakeAmp = Math.max(shakeAmp, a); }
+
+  // ---------- le lettere ----------
+  class Letter {
+    constructor(data, i) {
+      this.data = data; this.i = i;
+      this.el = document.createElement('a');
+      this.el.className = 'letter';
+      this.el.tabIndex = -1;
+      this.el.setAttribute('aria-hidden', 'true');
+      if (data.href) this.el.href = data.href;
+      this.svg = document.createElementNS(SVGNS, 'svg');
+      this.back = document.createElementNS(SVGNS, 'text');
+      this.face = document.createElementNS(SVGNS, 'text');
+      this.shine = document.createElementNS(SVGNS, 'text');
+      for (const t of [this.back, this.face, this.shine]) { t.textContent = data.letter; t.setAttribute('text-anchor', 'middle'); this.svg.append(t); }
+      this.back.setAttribute('fill', data.dark); this.back.setAttribute('stroke', OUT);
+      this.face.setAttribute('fill', data.color); this.face.setAttribute('stroke', OUT);
+      this.shine.setAttribute('fill', 'none'); this.shine.setAttribute('stroke', 'rgba(255,255,255,0.55)');
+      this.el.append(this.svg);
+      lettersBox.append(this.el);
+      this.sign = document.createElement('a');
+      this.sign.className = 'sign';
+      this.sign.style.setProperty('--tilt', (i % 2 ? 2.5 : -2.5) + 'deg');
+      if (data.href) this.sign.href = data.href; else { this.sign.href = '#'; this.sign.setAttribute('role', 'button'); }
+      this.sign.setAttribute('aria-label', `${data.letter}: ${data.sign}`);
+      this.sign.innerHTML = `<span class="board">${data.sign}</span><span class="post"></span>`;
+      signsBox.append(this.sign);
+      const onClick = (e) => this.click(e);
+      this.el.addEventListener('click', onClick);
+      this.sign.addEventListener('click', onClick);
+      Object.assign(this, { dx: 0, dy: 0, vx: 0, vy: 0, rot: 0, vr: 0, sq: 1, sqv: 0, shake: 0, holder: null, target: false, pdx: 0, pdy: 0, w: 100, h: 100, ax: 0, ay: 0 });
+    }
+    layout(cx, size) {
+      cf.font = `${size}px ${FONT}`;
+      const m = cf.measureText(this.data.letter);
+      const asc = m.actualBoundingBoxAscent || size * 0.72, wid = m.width;
+      const pad = size * 0.14;
+      const bw = wid + 2 * pad, bh = asc + 2 * pad;
+      this.w = wid; this.h = asc; this.ax = cx; this.ay = GY;
+      Object.assign(this.el.style, { left: cx - bw / 2 + 'px', top: GY - asc - pad + 'px', width: bw + 'px', height: bh + 'px', transformOrigin: `50% ${asc + pad}px` });
+      this.svg.setAttribute('width', bw); this.svg.setAttribute('height', bh);
+      const set = (t, dx, dy, sw) => {
+        t.setAttribute('x', bw / 2 + dx); t.setAttribute('y', asc + pad + dy);
+        t.setAttribute('font-size', size); t.setAttribute('stroke-width', sw);
+      };
+      set(this.back, size * 0.035, size * 0.05, size * 0.06);
+      set(this.face, 0, 0, size * 0.06);
+      set(this.shine, -size * 0.012, -size * 0.016, size * 0.012);
+      Object.assign(this.sign.style, { left: cx + 'px', top: GY + U * 1.2 + 'px' });
+    }
+    top() { const h = this.h * this.sq; return { x: this.ax + this.dx + h * Math.sin(this.rot), y: this.ay + this.dy - h * Math.cos(this.rot) }; }
+    center() { const h = this.h * this.sq * 0.5; return { x: this.ax + this.dx + h * Math.sin(this.rot), y: this.ay + this.dy - h * Math.cos(this.rot) }; }
+    jump(v, spin) {
+      if (this.holder) return;
+      this.vy = Math.min(this.vy, -v);
+      if (this.dy > -1) this.dy = -1;
+      this.vr += spin || 0;
+    }
+    click(e) {
+      if (this.data.href) return; // il link porta alla pagina
+      e.preventDefault();
+      this.jump(H * 0.9, rand(-3, 3));
+      const t = this.top();
+      bubble('Presto!', t.x, t.y - U * 6, { size: U * 3.6, color: '#fff3a8' });
+    }
+    update(dt) {
+      if (this.holder) {
+        if (dt > 0) { this.vx = (this.dx - this.pdx) / dt; this.vy = (this.dy - this.pdy) / dt; }
+      } else {
+        const air = this.dy < -0.5 || this.vy < -1;
+        this.vx += (-26 * this.dx - 5 * this.vx) * dt;
+        if (air) this.vy += G * dt; else this.vy += (-160 * this.dy - 18 * this.vy) * dt;
+        this.dx += this.vx * dt; this.dy += this.vy * dt;
+        if (air && this.dy >= 0) {
+          const imp = this.vy;
+          this.dy = 0;
+          this.rot = ((this.rot % TAU) + TAU + Math.PI) % TAU - Math.PI;
+          if (imp > 0) {
+            this.vy = imp > 250 ? -imp * 0.3 : 0;
+            if (imp > 450) { this.sq = 1 - Math.min(0.32, imp / 5000); dust(this.ax + this.dx, GY, 5); }
+          }
+        }
+        if (air) { this.rot += this.vr * dt; this.vr *= 1 - Math.min(1, dt * 0.6); }
+        else { this.vr += (-55 * this.rot - 9 * this.vr) * dt; this.rot += this.vr * dt; }
+      }
+      this.pdx = this.dx; this.pdy = this.dy;
+      this.sqv += (-(this.sq - 1) * 300 - 16 * this.sqv) * dt;
+      this.sq = clamp(this.sq + this.sqv * dt, 0.55, 1.4);
+      this.shake *= Math.exp(-3 * dt);
+    }
+    apply() {
+      const j = this.shake * U * 0.9;
+      const jx = j > 0.05 ? (Math.random() - 0.5) * j : 0, jy = j > 0.05 ? (Math.random() - 0.5) * j : 0;
+      const sx = 1 + (1 - this.sq) * 0.7;
+      this.el.style.transform = `translate(${(this.dx + jx).toFixed(1)}px, ${(this.dy + jy).toFixed(1)}px) rotate(${this.rot.toFixed(3)}rad) scale(${sx.toFixed(3)}, ${this.sq.toFixed(3)})`;
+    }
+  }
+  const letters = (window.STUDENTS || []).map((d, i) => new Letter(d, i));
+  const freeLetters = () => letters.filter((L) => !L.target && !L.holder);
+
+  // ---------- animali ----------
+  class Parrot {
+    constructor(L) {
+      this.L = L; L.target = true;
+      this.dir = Math.random() < 0.5 ? 1 : -1;
+      this.s = U * 6;
+      this.x = this.dir > 0 ? -this.s * 3 : W + this.s * 3; this.y = rand(H * 0.12, H * 0.3);
+      this.x0 = this.x; this.y0 = this.y;
+      this.state = 'in'; this.t = 0; this.flap = 0; this.peck = 0; this.pecks = 0;
+    }
+    perch() { const p = this.L.top(); return { x: p.x, y: p.y - this.s * 1.05 }; }
+    update(dt) {
+      this.t += dt; this.flap += dt * 15;
+      if (this.state === 'in') {
+        const k = smooth(this.t / 2.2), p = this.perch();
+        this.x = lerp(this.x0, p.x, k); this.y = lerp(this.y0, p.y, k) - Math.sin(k * Math.PI) * H * 0.1;
+        if (this.t >= 2.2) { this.state = 'peck'; this.t = 0; this.L.sq = 0.9; }
+      } else if (this.state === 'peck') {
+        const p = this.perch(); this.x = p.x; this.y = p.y;
+        const ph = this.t * 2.4;
+        this.peck = Math.max(0, Math.sin(ph * TAU));
+        const n = Math.floor(ph + 0.25);
+        if (n > this.pecks && n <= 3) {
+          this.pecks = n;
+          this.L.vr += this.dir * 1.3; this.L.shake = 0.5;
+          bubble('toc!', p.x + this.dir * this.s * 1.4, p.y - this.s * 0.2, { size: U * 2.4 });
+        }
+        if (this.t > 1.8) this.leave('Cra!');
+      } else {
+        this.x += this.dir * W * 0.35 * dt; this.y -= H * 0.28 * dt;
+        if (this.x < -this.s * 4 || this.x > W + this.s * 4 || this.y < -this.s * 4) return false;
+      }
+      return true;
+    }
+    leave(text) {
+      if (this.state === 'out') return;
+      this.state = 'out'; this.t = 0; this.L.target = false;
+      bubble(text, this.x, this.y - this.s * 1.8);
+    }
+    poke() { this.leave('CRAAA!'); }
+    flee() { this.leave('Aiuto!'); }
+    cleanup() { this.L.target = false; }
+    hit(x, y) { return Math.hypot(x - this.x, y - this.y) < this.s * 1.4; }
+    draw(c) {
+      const s = this.s, flying = this.state !== 'peck';
+      c.save(); c.translate(this.x, this.y); c.scale(this.dir, 1);
+      c.lineJoin = 'round'; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-0.3 * s, 0.4 * s); c.lineTo(-1.45 * s, 1.55 * s); c.lineTo(-1.05 * s, 1.68 * s); c.lineTo(-0.02 * s, 0.6 * s); c.closePath(); fs(c, '#2f6fe0');
+      c.beginPath(); c.moveTo(-0.15 * s, 0.5 * s); c.lineTo(-1.1 * s, 1.85 * s); c.lineTo(-0.78 * s, 1.9 * s); c.lineTo(0.1 * s, 0.62 * s); c.closePath(); fs(c, '#ffd23f');
+      if (!flying) {
+        c.strokeStyle = OUT; c.lineWidth = s * 0.12;
+        c.beginPath(); c.moveTo(-0.12 * s, 0.7 * s); c.lineTo(-0.16 * s, 1.05 * s); c.moveTo(0.16 * s, 0.7 * s); c.lineTo(0.16 * s, 1.05 * s); c.stroke();
+      }
+      ell(c, 0, 0, 0.5 * s, 0.8 * s, -0.25); fs(c, '#ec3b2f');
+      c.save(); c.translate(-0.05 * s, -0.3 * s);
+      c.rotate(flying ? Math.sin(this.flap) * 0.95 - 0.35 : 0.35);
+      ell(c, -0.5 * s, 0.1 * s, 0.78 * s, 0.32 * s, 0.45); fs(c, '#2f6fe0');
+      ell(c, -0.18 * s, 0.02 * s, 0.4 * s, 0.19 * s, 0.45); fs(c, '#ffd23f', U * 0.3);
+      c.restore();
+      const hb = this.peck * 0.28 * s;
+      c.save(); c.translate(0.25 * s + hb * 0.7, -0.78 * s + hb);
+      ell(c, 0, 0, 0.42 * s, 0.4 * s); fs(c, '#ec3b2f');
+      ell(c, 0.15 * s, 0.02 * s, 0.2 * s, 0.24 * s); c.fillStyle = '#ffffff'; c.fill();
+      circ(c, 0.18 * s, -0.03 * s, 0.075 * s); c.fillStyle = OUT; c.fill();
+      c.beginPath(); c.moveTo(0.3 * s, -0.16 * s); c.quadraticCurveTo(0.88 * s, -0.22 * s, 0.62 * s, 0.32 * s); c.lineTo(0.36 * s, 0.12 * s); c.closePath(); fs(c, '#3b3a4a');
+      c.restore();
+      c.restore();
+    }
+  }
+  Parrot.needs = 1;
+
+  class Monkey {
+    constructor(L) {
+      this.L = L; L.target = true;
+      this.s = U * 5.5;
+      this.ax = L.ax; this.ay = -this.s * 0.5; this.len = 0; this.th = 0; this.amp = 0;
+      this.state = 'down'; this.t = 0; this.holding = false; this.wave = 0;
+    }
+    hand() { return { x: this.ax + this.len * Math.sin(this.th), y: this.ay + this.len * Math.cos(this.th) }; }
+    feet() { const h = this.hand(), f = 2.15 * this.s; return { x: h.x + f * Math.sin(this.th), y: h.y + f * Math.cos(this.th) }; }
+    update(dt) {
+      this.t += dt; this.wave += dt * 8;
+      const s = this.s;
+      if (this.state === 'down') {
+        const top = this.L.top();
+        this.ax = lerp(this.ax, top.x, Math.min(1, dt * 6));
+        const target = top.y - this.ay - 2.15 * s;
+        this.len = lerp(0, target, smooth(this.t / 1.5));
+        this.th = Math.sin(this.t * 3) * 0.05 * (1 - this.t / 1.5);
+        if (this.t >= 1.5) {
+          this.th = 0; this.state = 'swing'; this.t = 0;
+          this.L.holder = this; this.holding = true;
+          bubble('Uh uh!', top.x + s * 1.8, top.y - s * 2);
+        }
+      } else if (this.state === 'swing') {
+        this.amp = Math.min(0.55, this.t * 0.35);
+        this.th = this.amp * Math.sin(this.t * 2.6);
+        this.carry();
+        if (this.t > 3.6 && Math.abs(Math.cos(this.t * 2.6)) < 0.3) this.drop('Wiii!');
+      } else {
+        this.th *= 1 - Math.min(1, dt * 2);
+        this.len -= dt * H * 0.7;
+        if (this.len <= -2.6 * s) return false;
+      }
+      return true;
+    }
+    carry() {
+      const f = this.feet(), L = this.L;
+      L.dx = f.x + Math.sin(this.th) * L.h - L.ax;
+      L.dy = f.y + Math.cos(this.th) * L.h - L.ay;
+      L.rot = -this.th;
+    }
+    drop(text) {
+      if (this.state === 'up') return;
+      if (this.holding) { this.L.holder = null; this.holding = false; this.L.vr = -this.th * 3; }
+      this.L.target = false; this.state = 'up'; this.t = 0;
+      const h = this.hand();
+      bubble(text, h.x + this.s * 1.5, h.y + this.s);
+    }
+    poke() { this.drop('Ah ah!'); }
+    flee() { this.drop('Aiuto!'); }
+    cleanup() { if (this.L.holder === this) this.L.holder = null; this.L.target = false; }
+    hit(x, y) { const h = this.hand(); return Math.hypot(x - h.x, y - (h.y + this.s * 1.2)) < this.s * 1.5; }
+    draw(c) {
+      const s = this.s, h = this.hand();
+      const sway = Math.sin(T * 1.3) * U;
+      c.lineCap = 'round';
+      c.beginPath(); c.moveTo(this.ax + sway, -10); c.quadraticCurveTo(this.ax - sway, h.y * 0.5, h.x, h.y);
+      c.strokeStyle = OUT; c.lineWidth = U * 1.2; c.stroke();
+      c.strokeStyle = '#3f8f3a'; c.lineWidth = U * 0.7; c.stroke();
+      for (let k = 1; k < 6; k++) {
+        const [lx, ly] = quad(this.ax + sway, -10, this.ax - sway, h.y * 0.5, h.x, h.y, k / 6);
+        ell(c, lx + (k % 2 ? U * 1.4 : -U * 1.4), ly, U * 1.5, U * 0.6, k % 2 ? 0.5 : -0.5); fs(c, '#55c24a', U * 0.25);
+      }
+      c.save(); c.translate(h.x, h.y); c.rotate(-this.th);
+      const brown = '#9b5b2e', face = '#f1c89a';
+      thick(c, [[0, 0], [0.05 * s, 0.75 * s]], 0.26 * s, brown);
+      c.beginPath(); c.moveTo(-0.3 * s, 1.8 * s); c.bezierCurveTo(-1.3 * s, 1.9 * s, -1.2 * s, 0.9 * s, -0.75 * s, 1.0 * s);
+      c.strokeStyle = OUT; c.lineWidth = 0.32 * s; c.stroke(); c.strokeStyle = brown; c.lineWidth = 0.18 * s; c.stroke();
+      thick(c, [[-0.25 * s, 1.75 * s], [-0.25 * s, 2.1 * s]], 0.24 * s, brown);
+      thick(c, [[0.25 * s, 1.75 * s], [0.25 * s, 2.1 * s]], 0.24 * s, brown);
+      ell(c, 0, 1.35 * s, 0.52 * s, 0.7 * s); fs(c, brown);
+      ell(c, 0.06 * s, 1.45 * s, 0.32 * s, 0.45 * s); c.fillStyle = face; c.fill();
+      thick(c, [[0.35 * s, 1.0 * s], [0.85 * s, 0.75 * s + Math.sin(this.wave) * 0.22 * s]], 0.22 * s, brown);
+      circ(c, -0.08 * s, 0.5 * s, 0.17 * s); fs(c, face);
+      circ(c, 0.8 * s, 0.5 * s, 0.17 * s); fs(c, face);
+      circ(c, 0.36 * s, 0.55 * s, 0.45 * s); fs(c, brown);
+      ell(c, 0.42 * s, 0.64 * s, 0.32 * s, 0.28 * s); c.fillStyle = face; c.fill();
+      circ(c, 0.3 * s, 0.53 * s, 0.06 * s); c.fillStyle = OUT; c.fill();
+      circ(c, 0.54 * s, 0.53 * s, 0.06 * s); c.fill();
+      c.beginPath(); c.arc(0.42 * s, 0.7 * s, 0.14 * s, 0.15 * Math.PI, 0.85 * Math.PI);
+      c.strokeStyle = OUT; c.lineWidth = U * 0.35; c.stroke();
+      c.restore();
+    }
+  }
+  Monkey.needs = 1;
+
+  class Frog {
+    constructor() {
+      this.s = U * 4;
+      this.dir = Math.random() < 0.5 ? 1 : -1;
+      this.x = this.dir > 0 ? -this.s * 2 : W + this.s * 2; this.y = GY;
+      this.plan = letters.slice().sort((a, b) => this.dir * (a.ax - b.ax)).map((L) => ({ L })).concat([{ exit: true }]);
+      this.i = 0; this.state = 'hop'; this.t = 0; this.from = { x: this.x, y: this.y }; this.air = true;
+      this.tongue = 0; this.fly = null; this.tongueTo = null;
+    }
+    targetPos(step) {
+      if (step.exit) return { x: this.dir > 0 ? W + this.s * 3 : -this.s * 3, y: GY };
+      return step.L.top();
+    }
+    update(dt) {
+      this.t += dt;
+      const step = this.plan[this.i];
+      if (this.state === 'hop') {
+        const dur = step.exit ? 0.9 : 0.75, k = clamp(this.t / dur, 0, 1), to = this.targetPos(step);
+        const hgt = Math.max(this.s * 4, Math.abs(to.x - this.from.x) * 0.35);
+        this.x = lerp(this.from.x, to.x, k);
+        this.y = lerp(this.from.y, to.y, k) - Math.sin(k * Math.PI) * hgt;
+        this.air = k < 1;
+        if (k >= 1) {
+          if (step.exit) return false;
+          this.state = 'sit'; this.t = 0;
+          step.L.sq = 0.8; step.L.sqv = 0;
+          bubble('Cra!', this.x, this.y - this.s * 2.6);
+          this.fly = { a: rand(0, TAU), x: this.x, y: this.y };
+        }
+      } else {
+        const p = step.L.top(); this.x = p.x; this.y = p.y;
+        if (this.fly) {
+          this.fly.a += dt * 5;
+          this.fly.x = this.x + Math.cos(this.fly.a) * this.s * 2.6;
+          this.fly.y = this.y - this.s * 3 + Math.sin(this.fly.a * 1.7) * this.s * 0.8;
+        }
+        if (this.t > 0.7 && !this.tongueTo && this.fly) this.tongueTo = { x: this.fly.x - this.x, y: this.fly.y - this.y };
+        this.tongue = this.t > 0.7 && this.t < 1.05 ? Math.sin(((this.t - 0.7) / 0.35) * Math.PI) : 0;
+        if (this.fly && this.t >= 0.875) { this.fly = null; bubble('Gnam!', this.x, this.y - this.s * 3.2, { size: U * 2.6 }); }
+        if (this.t > 1.7) { this.state = 'hop'; this.t = 0; this.from = { x: this.x, y: this.y }; this.i++; this.tongueTo = null; }
+      }
+      return true;
+    }
+    poke() {
+      if (this.state !== 'sit') return;
+      bubble('Cra cra!', this.x, this.y - this.s * 2.6);
+      this.state = 'hop'; this.t = 0; this.from = { x: this.x, y: this.y };
+    }
+    flee() { this.i = this.plan.length - 1; this.state = 'hop'; this.t = 0; this.from = { x: this.x, y: this.y }; this.fly = null; }
+    hit(x, y) { return Math.hypot(x - this.x, y - (this.y - this.s * 0.8)) < this.s * 1.4; }
+    draw(c) {
+      const s = this.s, green = '#46c44f';
+      c.save(); c.translate(this.x, this.y);
+      if (this.state === 'hop' && this.air) {
+        thick(c, [[-0.4 * s, -0.5 * s], [-0.75 * s, 0.35 * s]], 0.28 * s, green);
+        thick(c, [[0.4 * s, -0.5 * s], [0.75 * s, 0.35 * s]], 0.28 * s, green);
+      } else {
+        ell(c, -0.62 * s, -0.3 * s, 0.45 * s, 0.32 * s); fs(c, green);
+        ell(c, 0.62 * s, -0.3 * s, 0.45 * s, 0.32 * s); fs(c, green);
+      }
+      ell(c, 0, -0.75 * s, 0.75 * s, 0.6 * s); fs(c, green);
+      ell(c, 0, -0.55 * s, 0.45 * s, 0.32 * s); c.fillStyle = '#c9f27d'; c.fill();
+      ell(c, -0.32 * s, -0.06 * s, 0.18 * s, 0.1 * s); fs(c, green);
+      ell(c, 0.32 * s, -0.06 * s, 0.18 * s, 0.1 * s); fs(c, green);
+      for (const side of [-1, 1]) {
+        circ(c, side * 0.38 * s, -1.3 * s, 0.28 * s); fs(c, green);
+        circ(c, side * 0.38 * s, -1.3 * s, 0.18 * s); c.fillStyle = '#ffffff'; c.fill();
+        circ(c, side * 0.38 * s + (this.fly ? Math.cos(this.fly.a) * 0.06 * s : 0), -1.3 * s, 0.09 * s); c.fillStyle = OUT; c.fill();
+      }
+      c.beginPath(); c.arc(0, -0.95 * s, 0.38 * s, 0.15 * Math.PI, 0.85 * Math.PI);
+      c.strokeStyle = OUT; c.lineWidth = U * 0.35; c.stroke();
+      if (this.tongue > 0 && this.tongueTo) {
+        const ex = this.tongueTo.x * this.tongue, ey = -0.85 * s + (this.tongueTo.y + 0.85 * s) * this.tongue;
+        c.strokeStyle = '#ff6f91'; c.lineWidth = 0.13 * s;
+        c.beginPath(); c.moveTo(0, -0.85 * s); c.lineTo(ex, ey); c.stroke();
+        circ(c, ex, ey, 0.13 * s); c.fillStyle = '#ff6f91'; c.fill();
+      }
+      c.restore();
+      if (this.fly) {
+        const f = this.fly, fl = Math.abs(Math.sin(T * 40));
+        ell(c, f.x - U * 0.5, f.y - U * 0.6, U * 0.7, U * 0.4 * fl); c.fillStyle = 'rgba(255,255,255,0.85)'; c.fill();
+        ell(c, f.x + U * 0.5, f.y - U * 0.6, U * 0.7, U * 0.4 * fl); c.fill();
+        circ(c, f.x, f.y, U * 0.55); c.fillStyle = OUT; c.fill();
+      }
+    }
+  }
+  Frog.needs = 0;
+
+  class Snake {
+    constructor() {
+      this.dir = Math.random() < 0.5 ? 1 : -1;
+      this.s = U * 1.5; this.n = 34; this.sp = this.s * 1.1;
+      this.head = this.dir > 0 ? -this.s * 3 : W + this.s * 3;
+      this.speed = U * 24; this.t = 0; this.hissed = new Set();
+    }
+    surface(x) {
+      let y = GY;
+      for (const L of letters) {
+        const lx = L.ax + L.dx, top = L.top().y, half = L.w * 0.42, ramp = this.s * 2.5;
+        const f = smooth((x - (lx - half) + ramp) / ramp) * smooth((lx + half + ramp - x) / ramp);
+        y = Math.min(y, lerp(GY, top, f));
+      }
+      return y - this.s * 0.8;
+    }
+    points() {
+      const out = [];
+      for (let i = 0; i <= this.n; i++) {
+        const x = this.head - this.dir * i * this.sp;
+        out.push([x, this.surface(x) + Math.sin(this.t * 6 + i * 0.5) * this.s * 0.35]);
+      }
+      return out;
+    }
+    update(dt) {
+      this.t += dt;
+      this.head += this.dir * this.speed * dt;
+      for (const L of letters) {
+        if (!this.hissed.has(L) && Math.abs(this.head - (L.ax + L.dx)) < L.w * 0.3) {
+          this.hissed.add(L);
+          L.sq = 0.86; L.shake = 0.6;
+          const t = L.top();
+          bubble('Sssss', t.x, t.y - this.s * 4);
+        }
+      }
+      const tail = this.head - this.dir * this.n * this.sp;
+      return !(this.dir > 0 ? tail > W + this.s * 4 : tail < -this.s * 4);
+    }
+    poke() { this.speed *= 2.2; bubble('SSSS!', this.head, this.surface(this.head) - this.s * 4); }
+    flee() { this.speed = Math.max(this.speed, U * 70); }
+    hit(x, y) { return this.points().slice(0, 8).some(([px, py]) => Math.hypot(x - px, y - py) < this.s * 2.5); }
+    draw(c) {
+      const P = this.points(), s = this.s;
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath(); P.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      c.strokeStyle = OUT; c.lineWidth = s * 2.1; c.stroke();
+      c.strokeStyle = '#9bd13a'; c.lineWidth = s * 1.6; c.stroke();
+      for (let i = 3; i < P.length - 2; i += 3) { circ(c, P[i][0], P[i][1], s * 0.45); c.fillStyle = '#4f8f1e'; c.fill(); }
+      const [hx, hy] = P[0], [nx, ny] = P[1];
+      const a = Math.atan2(hy - ny, hx - nx);
+      c.save(); c.translate(hx, hy); c.rotate(a);
+      if (Math.sin(this.t * 5) > 0.5) {
+        c.strokeStyle = '#e8304f'; c.lineWidth = s * 0.22;
+        c.beginPath(); c.moveTo(s * 1.1, 0); c.lineTo(s * 2.1, 0); c.lineTo(s * 2.5, -s * 0.35); c.moveTo(s * 2.1, 0); c.lineTo(s * 2.5, s * 0.35); c.stroke();
+      }
+      ell(c, s * 0.3, 0, s * 1.25, s * 0.9); fs(c, '#9bd13a');
+      for (const side of [-1, 1]) {
+        circ(c, s * 0.6, side * s * 0.45, s * 0.3); fs(c, '#ffffff', U * 0.25);
+        circ(c, s * 0.7, side * s * 0.45, s * 0.14); c.fillStyle = OUT; c.fill();
+      }
+      c.restore();
+    }
+  }
+  Snake.needs = 0;
+
+  class Elephant {
+    constructor(L) {
+      this.L = L; L.target = true;
+      this.dir = L.ax < W / 2 ? 1 : -1;
+      this.s = U * 8.5;
+      this.x = this.dir > 0 ? -this.s * 3 : W + this.s * 3; this.y = GY;
+      this.stopX = L.ax - this.dir * (L.w * 0.5 + this.s * 2.4);
+      this.state = 'walk'; this.t = 0; this.walk = 0; this.trunk = 0; this.fountain = 0;
+    }
+    tip() {
+      const s = this.s, k = this.trunk;
+      const lx = lerp(1.55 * s, 2.4 * s, k), ly = lerp(-0.25 * s, -2.05 * s, k);
+      return { x: this.x + this.dir * lx, y: this.y + ly };
+    }
+    update(dt) {
+      this.t += dt;
+      const sp = U * 20;
+      if (this.state === 'walk' || this.state === 'leave') {
+        this.x += this.dir * sp * dt * (this.state === 'leave' && this.hurry ? 2.5 : 1); this.walk += dt * 7;
+        this.trunk = lerp(this.trunk, 0, Math.min(1, dt * 3));
+        if (this.state === 'walk' && this.dir * (this.x - this.stopX) >= 0) { this.state = 'raise'; this.t = 0; }
+        if (this.state === 'leave' && (this.x < -this.s * 3.5 || this.x > W + this.s * 3.5)) return false;
+      } else if (this.state === 'raise') {
+        this.trunk = smooth(this.t / 0.6);
+        if (this.t >= 0.6) { this.state = 'spray'; this.t = 0; const tp = this.tip(); bubble('Splash!', tp.x, tp.y - this.s); }
+      } else if (this.state === 'spray') {
+        const tp = this.tip(), tg = this.L.center(), D = 0.45;
+        for (let i = 0; i < 3; i++) {
+          const tx = tg.x + rand(-this.L.w * 0.3, this.L.w * 0.3), ty = tg.y + rand(-this.L.h * 0.4, this.L.h * 0.3);
+          const g = G * 0.5;
+          part({ kind: 'drop', x: tp.x, y: tp.y, vx: (tx - tp.x) / D, vy: (ty - tp.y) / D - 0.5 * g * D, g, r: U * rand(0.6, 1.1), color: pick(['#5ec8ff', '#9fe2ff', '#3aa7f0']), life: 0.9 });
+        }
+        this.L.shake = 0.6; this.L.vr += (Math.random() - 0.5) * 0.6;
+        if (this.t > 1.6) { this.state = 'leave'; this.t = 0; this.dir = -this.dir; this.L.target = false; }
+      }
+      if (this.fountain > 0) {
+        this.fountain -= dt;
+        const tp = this.tip();
+        for (let i = 0; i < 3; i++) part({ kind: 'drop', x: tp.x, y: tp.y, vx: rand(-U * 15, U * 15), vy: -rand(U * 60, U * 90), g: G * 0.5, r: U * 0.9, color: '#7fd4ff', life: 1.1 });
+      }
+      return true;
+    }
+    poke() { this.fountain = 0.8; this.trunk = 1; bubble('Prrr!', this.x, this.y - this.s * 2.6); }
+    flee() { if (this.state !== 'leave') { this.state = 'leave'; this.dir = this.x < W / 2 ? -1 : 1; } this.hurry = true; this.L.target = false; }
+    cleanup() { this.L.target = false; }
+    hit(x, y) { return Math.hypot(x - this.x, y - (this.y - this.s * 1.1)) < this.s * 1.4; }
+    draw(c) {
+      const s = this.s, gray = '#8fa6c9', dark = '#6f86ab';
+      c.save(); c.translate(this.x, this.y); c.scale(this.dir, 1);
+      c.lineJoin = 'round';
+      const legs = [[-0.7, dark], [0.3, dark], [-0.4, gray], [0.62, gray]];
+      legs.forEach(([lx, col], i) => {
+        const sw = this.state === 'walk' || this.state === 'leave' ? Math.sin(this.walk + (i % 2) * Math.PI) * 0.16 * s : 0;
+        roundRect(c, lx * s + sw - 0.18 * s, -0.9 * s, 0.36 * s, 0.9 * s, 0.12 * s); fs(c, col);
+      });
+      thick(c, [[-1.1 * s, -1.2 * s], [-1.35 * s, -0.7 * s]], 0.1 * s, gray);
+      ell(c, 0, -1.1 * s, 1.15 * s, 0.75 * s); fs(c, gray);
+      const k = this.trunk;
+      const tipx = lerp(1.55 * s, 2.4 * s, k), tipy = lerp(-0.25 * s, -2.05 * s, k);
+      const cx = lerp(1.75 * s, 2.0 * s, k), cy = lerp(-0.9 * s, -1.1 * s, k);
+      c.lineCap = 'round';
+      c.beginPath(); c.moveTo(1.3 * s, -1.2 * s); c.quadraticCurveTo(cx, cy, tipx, tipy);
+      c.strokeStyle = OUT; c.lineWidth = 0.42 * s; c.stroke();
+      c.strokeStyle = gray; c.lineWidth = 0.32 * s; c.stroke();
+      circ(c, 1.0 * s, -1.4 * s, 0.55 * s); fs(c, gray);
+      ell(c, 0.72 * s, -1.38 * s, 0.42 * s, 0.56 * s, 0.1); fs(c, gray);
+      ell(c, 0.74 * s, -1.38 * s, 0.26 * s, 0.38 * s, 0.1); c.fillStyle = '#f4a6c0'; c.fill();
+      c.beginPath(); c.moveTo(1.25 * s, -1.05 * s); c.quadraticCurveTo(1.55 * s, -0.95 * s, 1.6 * s, -1.15 * s);
+      c.strokeStyle = OUT; c.lineWidth = 0.16 * s; c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 0.09 * s; c.stroke();
+      circ(c, 1.18 * s, -1.55 * s, 0.07 * s); c.fillStyle = OUT; c.fill();
+      c.restore();
+    }
+  }
+  Elephant.needs = 1;
+
+  class Ptero {
+    constructor(L) {
+      this.L = L; L.target = true;
+      this.dir = Math.random() < 0.5 ? 1 : -1;
+      this.s = U * 5.5;
+      this.x = this.dir > 0 ? -this.s * 4 : W + this.s * 4; this.y = H * 0.08;
+      this.x0 = this.x; this.y0 = this.y;
+      this.state = 'swoop'; this.t = 0; this.flap = 0;
+    }
+    update(dt) {
+      this.t += dt; this.flap += dt * (this.state === 'carry' ? 15 : 9);
+      const s = this.s, L = this.L;
+      if (this.state === 'swoop') {
+        const k = smooth(this.t / 1.9), p = L.top();
+        this.x = lerp(this.x0, p.x, k); this.y = lerp(this.y0, p.y - s * 0.75, k);
+        if (this.t >= 1.9) { this.state = 'carry'; this.t = 0; L.holder = this; bubble('Iiih!', this.x, this.y - s * 1.6); }
+      } else if (this.state === 'carry') {
+        this.x += this.dir * U * 22 * dt;
+        this.y -= H * (this.t < 1.3 ? 0.16 : 0.03) * dt;
+        L.dx = this.x - L.ax; L.dy = this.y + s * 0.75 + L.h - L.ay; L.rot = Math.sin(this.t * 4) * 0.18;
+        if (this.t > 2.1) this.drop('Ops!');
+      } else {
+        this.x += this.dir * U * 30 * dt; this.y -= H * 0.3 * dt;
+        if (this.y < -s * 4 || this.x < -s * 5 || this.x > W + s * 5) return false;
+      }
+      return true;
+    }
+    drop(text) {
+      if (this.state === 'away') return;
+      if (this.L.holder === this) this.L.holder = null;
+      this.L.target = false; this.state = 'away'; this.t = 0;
+      bubble(text, this.x, this.y - this.s * 1.5);
+    }
+    poke() { this.drop('Ahi!'); }
+    flee() { this.drop('Aiuto!'); }
+    cleanup() { if (this.L.holder === this) this.L.holder = null; this.L.target = false; }
+    hit(x, y) { return Math.hypot(x - this.x, y - this.y) < this.s * 1.8; }
+    draw(c) {
+      const s = this.s, f = Math.sin(this.flap);
+      c.save(); c.translate(this.x, this.y); c.scale(this.dir, 1);
+      c.lineJoin = 'round';
+      const wing = (col, off) => {
+        c.beginPath(); c.moveTo(0.3 * s, -0.1 * s); c.lineTo(-0.2 * s + off, -2.2 * s * f); c.lineTo(-1.1 * s + off, -0.05 * s); c.closePath(); fs(c, col);
+      };
+      wing('#b5617d', 0.35 * s);
+      if (this.state === 'carry') {
+        c.strokeStyle = OUT; c.lineWidth = 0.12 * s;
+        c.beginPath(); c.moveTo(-0.15 * s, 0.2 * s); c.lineTo(-0.05 * s, 0.75 * s); c.moveTo(0.15 * s, 0.2 * s); c.lineTo(0.12 * s, 0.75 * s); c.stroke();
+      }
+      ell(c, 0, 0, 0.9 * s, 0.32 * s); fs(c, '#a8506c');
+      c.beginPath(); c.moveTo(0.75 * s, -0.25 * s); c.lineTo(0.1 * s, -0.8 * s); c.lineTo(0.95 * s, -0.05 * s); c.closePath(); fs(c, '#ff9e6b');
+      circ(c, 0.95 * s, -0.12 * s, 0.32 * s); fs(c, '#a8506c');
+      c.beginPath(); c.moveTo(1.15 * s, -0.22 * s); c.lineTo(2.05 * s, 0.05 * s); c.lineTo(1.15 * s, 0.05 * s); c.closePath(); fs(c, '#ffcf6b');
+      circ(c, 1.0 * s, -0.2 * s, 0.07 * s); c.fillStyle = OUT; c.fill();
+      wing('#d98aa0', 0);
+      c.restore();
+    }
+  }
+  Ptero.needs = 1;
+
+  class TRex {
+    constructor(L) {
+      this.big = true; this.L = L; L.target = true;
+      this.dir = L.ax < W / 2 ? 1 : -1;
+      this.s = Math.min(H * 0.66, W * 0.85) / 10;
+      const s = this.s;
+      this.x = this.dir > 0 ? -s * 3 : W + s * 3;
+      this.stopX = L.ax - this.dir * s * 5.6;
+      this.ph = 0; this.lastStep = 0; this.steps = 0;
+      this.state = 'walk'; this.t = 0; this.once = {};
+      this.head = 0; this.jaw = 0.15; this.off = { x: 0, y: 0 }; this.lift = 0; this.arm = 0; this.speed = s * 2.1;
+    }
+    R(a, px, py) { return { x: px * Math.cos(a) - py * Math.sin(a), y: px * Math.sin(a) + py * Math.cos(a) }; }
+    hb(a = this.head, off = this.off) { const s = this.s, r = this.R(a, 1.0 * s, -0.5 * s); return { x: 2.2 * s + r.x + off.x, y: -6.6 * s + r.y + off.y }; }
+    mouthLocal(a = this.head, off = this.off) { const h = this.hb(a, off), r = this.R(a, 2.4 * this.s, 0.25 * this.s); return { x: h.x + r.x, y: h.y + r.y }; }
+    world(p) { return { x: this.x + this.dir * p.x, y: GY + p.y }; }
+    solve() {
+      const p = this.L.center(), tl = { x: (p.x - this.x) * this.dir, y: p.y - GY };
+      let best = 0, bd = Infinity;
+      for (let a = -0.4; a <= 1.7; a += 0.02) {
+        const m = this.mouthLocal(a, { x: 0, y: 0 });
+        const d = (m.x - tl.x) ** 2 + (m.y - tl.y) ** 2;
+        if (d < bd) { bd = d; best = a; }
+      }
+      const m = this.mouthLocal(best, { x: 0, y: 0 });
+      return { a: best, off: { x: tl.x - m.x, y: tl.y - m.y } };
+    }
+    step(power) {
+      const s = this.s;
+      if (this.x < -s * 2 || this.x > W + s * 2) return;
+      shake(U * (0.8 + 1.4 * power));
+      for (const L of letters) L.jump(H * 0.16 * power, rand(-0.6, 0.6));
+      const foot = this.world({ x: 1.0 * s, y: 0 });
+      dust(foot.x, GY, 6);
+      if (this.steps++ < 3) bubble('BUM!', foot.x, GY - s * 1.6, { size: U * 3.4, color: '#ffe9a8' });
+    }
+    hold() {
+      const m = this.world(this.mouthLocal()), L = this.L;
+      const rot = this.dir * this.head * 0.5 + Math.sin(T * 10) * 0.08;
+      L.rot = rot;
+      const h2 = L.h * 0.5;
+      L.dx = m.x - h2 * Math.sin(rot) - L.ax;
+      L.dy = m.y + h2 * Math.cos(rot) - L.ay;
+    }
+    release(vy) {
+      const L = this.L;
+      if (L.holder !== this) return;
+      L.holder = null;
+      L.vx = -L.dx * 1.6; L.vy = -vy; L.vr = this.dir * 9; L.dy = Math.min(L.dy, -2);
+    }
+    update(dt) {
+      this.t += dt;
+      const s = this.s, ease = (v, to, k) => lerp(v, to, Math.min(1, dt * k));
+      const st = this.state;
+      if (st === 'walk' || st === 'leave') {
+        const fast = st === 'leave' ? 1.35 : 1;
+        this.ph += dt * 2.4 * fast;
+        this.x += this.dir * this.speed * fast * dt;
+        const k = Math.floor(this.ph / Math.PI);
+        if (k !== this.lastStep) { this.lastStep = k; this.step(st === 'leave' ? 0.6 : 0.5); }
+        this.head = ease(this.head, Math.sin(this.ph) * 0.05, 4);
+        this.jaw = ease(this.jaw, st === 'leave' ? 0.25 : 0.15, 5);
+        this.off.x = ease(this.off.x, 0, 4); this.off.y = ease(this.off.y, 0, 4);
+        if (st === 'walk' && this.dir * (this.x - this.stopX) >= 0) { this.state = 'roar'; this.t = 0; }
+        if (st === 'leave' && (this.x < -s * 9.5 || this.x > W + s * 9.5)) return false;
+      } else if (st === 'roar') {
+        this.head = ease(this.head, -0.4, 5); this.jaw = ease(this.jaw, 1, 6); this.arm += dt * 14;
+        if (this.t > 0.15 && !this.once.roar) {
+          this.once.roar = true;
+          const m = this.world(this.mouthLocal());
+          bubble('ROOOAAARR!', m.x, m.y - s * 1.8, { size: U * 5, color: '#ffe066', life: 1.7 });
+        }
+        for (const L of letters) L.shake = 1;
+        shake(U * 0.9);
+        if (this.t > 1.5) { this.state = 'stomp'; this.t = 0; }
+      } else if (st === 'stomp') {
+        this.head = ease(this.head, -0.1, 4); this.jaw = ease(this.jaw, 0.3, 4);
+        if (this.t < 0.5) this.lift = 2.6 * s * smooth(this.t / 0.5);
+        else {
+          this.lift = 0;
+          if (!this.once.stomp) {
+            this.once.stomp = true;
+            shake(U * 3.2);
+            for (const L of letters) L.jump(H * rand(0.95, 1.25), rand(-5, 5));
+            const foot = this.world({ x: 1.4 * s, y: 0 });
+            dust(foot.x, GY, 18); leaves(14);
+            bubble('BUM!!', foot.x, GY - s * 1.4, { size: U * 4.5, color: '#ffe9a8' });
+          }
+        }
+        if (this.t > 1.0) { this.state = 'wait'; this.t = 0; }
+      } else if (st === 'wait') {
+        this.head = ease(this.head, 0, 4); this.jaw = ease(this.jaw, 0.2, 4);
+        if (this.t > 1.2) { this.state = 'bite'; this.t = 0; this.h0 = this.head; }
+      } else if (st === 'bite') {
+        const sol = this.solve(), k = smooth(this.t / 0.9);
+        this.head = lerp(this.h0, sol.a, k);
+        this.off = { x: sol.off.x * k, y: sol.off.y * k };
+        this.jaw = k < 0.75 ? lerp(0.2, 1, k / 0.75) : lerp(1, 0.12, (k - 0.75) / 0.25);
+        if (this.t >= 0.9) {
+          this.state = 'chew'; this.t = 0; this.L.holder = this;
+          const m = this.world(this.mouthLocal());
+          bubble('GNAM!', m.x, m.y - s * 1.6, { size: U * 4 });
+        }
+      } else if (st === 'chew') {
+        this.head = ease(this.head, -0.2, 3); this.off.x = ease(this.off.x, 0, 3); this.off.y = ease(this.off.y, 0, 3);
+        this.jaw = 0.12 + 0.2 * Math.abs(Math.sin(this.t * 10));
+        this.hold(); this.L.shake = 0.7;
+        for (const at of [0.6, 1.2]) {
+          if (this.t > at && !this.once['g' + at]) {
+            this.once['g' + at] = true;
+            const m = this.world(this.mouthLocal());
+            bubble('gnam', m.x + this.dir * s, m.y - s * 1.2, { size: U * 2.6 });
+          }
+        }
+        if (this.t > 1.8) {
+          this.state = 'spit'; this.t = 0;
+          this.release(H * 0.75);
+          const m = this.world(this.mouthLocal());
+          bubble('PUAH!', m.x, m.y - s * 1.8, { size: U * 4.4, color: '#c8ffb0' });
+        }
+      } else if (st === 'spit') {
+        this.jaw = ease(this.jaw, 0.9, 8);
+        if (this.t > 0.7) { this.state = 'leave'; this.t = 0; this.L.target = false; }
+      }
+      if (st === 'chew' || st === 'bite') {
+        /* niente */
+      }
+      if (this.snap > 0) { this.snap -= dt; this.jaw = Math.max(this.jaw, this.snap > 0.2 ? 1 : 0.1); }
+      return true;
+    }
+    poke() {
+      const s = this.s;
+      const m = this.world(this.mouthLocal());
+      if (this.L.holder === this) {
+        this.release(H * 0.45);
+        bubble('AHI!', m.x, m.y - s * 1.8, { size: U * 4 });
+        this.state = 'leave'; this.t = 0; this.L.target = false;
+      } else if (this.state !== 'leave') {
+        bubble('Eh?!', m.x, m.y - s * 1.8, { size: U * 3.6 });
+        this.snap = 0.4;
+      }
+    }
+    cleanup() { if (this.L.holder === this) this.L.holder = null; this.L.target = false; }
+    hit(x, y) {
+      const s = this.s, b = this.world({ x: 0.4 * s, y: -5.3 * s });
+      const h = this.hb(), hw = this.world({ x: h.x + 1.6 * s, y: h.y - 0.4 * s });
+      return Math.hypot(x - b.x, y - b.y) < s * 2.8 || Math.hypot(x - hw.x, y - hw.y) < s * 1.7;
+    }
+    leg(c, p, color, far) {
+      const s = this.s, hip = { x: 0.1 * s, y: -4.1 * s };
+      let fx, fy;
+      if (this.state === 'walk' || this.state === 'leave') { fx = 0.3 * s - 1.5 * s * Math.cos(p); fy = -Math.max(0, Math.sin(p)) * 1.0 * s; }
+      else { fx = far ? -0.6 * s : 0.9 * s; fy = 0; }
+      if (!far && this.lift > 0) { fx = 1.4 * s; fy = -this.lift; }
+      const K = { x: (hip.x + fx) / 2 + 0.9 * s, y: (hip.y + fy) / 2 - 0.3 * s };
+      const A = { x: fx - 0.5 * s, y: fy - 0.8 * s };
+      thick(c, [[K.x, K.y], [A.x, A.y]], 0.9 * s, color);
+      thick(c, [[A.x, A.y], [fx + 0.7 * s, fy - 0.1 * s]], 0.6 * s, color);
+      for (let i = 0; i < 3; i++) tri(c, [fx + (0.55 + i * 0.22) * s, fy - 0.05 * s], [fx + (0.95 + i * 0.22) * s, fy + 0.02 * s], [fx + (0.6 + i * 0.22) * s, fy - 0.3 * s], '#fff8e6');
+      ell(c, (hip.x + K.x) / 2, (hip.y + K.y) / 2, 1.2 * s, 1.55 * s, -0.35); fs(c, color);
+    }
+    armDraw(c, color, phase) {
+      const s = this.s, w = this.state === 'roar' ? Math.sin(this.arm + phase) * 0.3 * s : 0;
+      thick(c, [[2.5 * s, -5.5 * s], [3.1 * s, -4.9 * s + w], [3.5 * s, -5.2 * s + w]], 0.36 * s, color);
+    }
+    drawHead(c) {
+      const s = this.s, col = '#46b04a', dk = '#2f8a3a', J = this.jaw * 0.6;
+      const lp = (x, y) => { const dx = x - 0.3 * s, dy = y - 0.05 * s; return [0.3 * s + dx * Math.cos(J) - dy * Math.sin(J), 0.05 * s + dx * Math.sin(J) + dy * Math.cos(J)]; };
+      if (J > 0.03) {
+        const q = lp(3.0 * s, 0.1 * s), r = lp(0.5 * s, 0.4 * s);
+        c.beginPath(); c.moveTo(0.3 * s, 0.05 * s); c.lineTo(3.25 * s, 0.05 * s); c.lineTo(q[0], q[1]); c.lineTo(r[0], r[1]); c.closePath();
+        c.fillStyle = '#b0233b'; c.fill();
+      }
+      c.save(); c.translate(0.3 * s, 0.05 * s); c.rotate(J);
+      for (let x = 0.6 * s; x < 2.6 * s; x += 0.34 * s) tri(c, [x, 0.02 * s], [x + 0.15 * s, -0.26 * s], [x + 0.3 * s, 0.02 * s], '#ffffff');
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(2.95 * s, 0); c.lineTo(2.75 * s, 0.45 * s); c.quadraticCurveTo(1.2 * s, 0.82 * s, 0.1 * s, 0.6 * s); c.closePath(); fs(c, col);
+      if (this.state === 'spit') { ell(c, 2.3 * s, 0.1 * s, 0.8 * s, 0.18 * s, 0.1); fs(c, '#ff7aa2', U * 0.3); }
+      c.restore();
+      c.beginPath();
+      c.moveTo(-0.4 * s, -0.5 * s);
+      c.quadraticCurveTo(0.2 * s, -1.55 * s, 1.6 * s, -1.4 * s);
+      c.quadraticCurveTo(3.1 * s, -1.25 * s, 3.5 * s, -0.65 * s);
+      c.quadraticCurveTo(3.65 * s, -0.1 * s, 3.3 * s, 0.05 * s);
+      c.lineTo(0.3 * s, 0.05 * s);
+      c.quadraticCurveTo(-0.45 * s, 0.1 * s, -0.4 * s, -0.5 * s);
+      c.closePath(); fs(c, col);
+      for (let x = 0.9 * s; x < 3.1 * s; x += 0.33 * s) tri(c, [x, 0.04 * s], [x + 0.15 * s, 0.33 * s], [x + 0.3 * s, 0.04 * s], '#ffffff');
+      circ(c, 0.85 * s, -1.1 * s, 0.14 * s); c.fillStyle = dk; c.fill();
+      circ(c, 1.25 * s, -1.28 * s, 0.1 * s); c.fill();
+      ell(c, 3.2 * s, -0.78 * s, 0.1 * s, 0.06 * s); c.fillStyle = OUT; c.fill();
+      circ(c, 1.45 * s, -0.85 * s, 0.34 * s); fs(c, '#ffffff');
+      circ(c, 1.56 * s, -0.8 * s, 0.15 * s); c.fillStyle = OUT; c.fill();
+      circ(c, 1.6 * s, -0.86 * s, 0.05 * s); c.fillStyle = '#ffffff'; c.fill();
+      const angry = this.state === 'roar' || this.state === 'bite' ? 0.18 * s : 0;
+      thick(c, [[1.0 * s, -1.28 * s - angry * 0.3], [1.9 * s, -1.05 * s + angry]], 0.14 * s, dk);
+    }
+    draw(c) {
+      const s = this.s, col = '#46b04a', dk = '#2f8a3a', belly = '#d6ee8a';
+      c.save(); c.translate(this.x, GY); c.scale(this.dir, 1);
+      c.lineJoin = 'round'; c.lineCap = 'round';
+      this.leg(c, this.ph + Math.PI, dk, true);
+      const sw = Math.sin(T * 2.2) * 0.5 * s;
+      c.beginPath(); c.moveTo(-1.0 * s, -6.3 * s); c.quadraticCurveTo(-4.8 * s, -6.9 * s, -8.8 * s, -4.6 * s + sw); c.quadraticCurveTo(-4.8 * s, -4.9 * s, -0.8 * s, -3.9 * s); c.closePath(); fs(c, col);
+      this.armDraw(c, dk, 1.5);
+      const HB = this.hb();
+      c.beginPath(); c.moveTo(1.0 * s, -7.0 * s); c.lineTo(HB.x - 0.3 * s, HB.y - 1.0 * s); c.lineTo(HB.x + 0.5 * s, HB.y + 0.5 * s); c.lineTo(2.6 * s, -4.6 * s); c.closePath(); fs(c, col);
+      ell(c, 0.4 * s, -5.3 * s, 2.9 * s, 2.0 * s, -0.22); fs(c, col);
+      ell(c, 1.2 * s, -4.6 * s, 1.9 * s, 0.95 * s, -0.35); c.fillStyle = belly; c.fill();
+      for (const [x, y, r] of [[-0.8, -6.6, 0.35], [0.4, -7.0, 0.3], [-2.0, -6.2, 0.28], [1.4, -6.7, 0.24], [-0.2, -6.0, 0.2]]) { circ(c, x * s, y * s, r * s); c.fillStyle = dk; c.fill(); }
+      c.save(); c.translate(HB.x, HB.y); c.rotate(this.head); this.drawHead(c); c.restore();
+      this.leg(c, this.ph, col, false);
+      this.armDraw(c, col, 0);
+      c.restore();
+    }
+  }
+
+  // ---------- farfalle e lucciole ----------
+  const flyers = [0, 1, 2].map((i) => ({ i, ph: rand(0, TAU), w: rand(0.7, 1.1), cyc: rand(0, 10), col: pick([['#ff8ad8', '#ffd23f'], ['#6fd3ff', '#2f6fe0'], ['#ffb347', '#ff6f3c']]) }));
+  function drawButterflies(c) {
+    if (!letters.length) return;
+    for (const b of flyers) {
+      const L = letters[b.i % letters.length], top = L.top();
+      const cyc = (T * 0.1 + b.cyc / 10) % 1;
+      const sit = cyc > 0.72;
+      const R = U * 9;
+      const x = sit ? top.x + (b.i - 1) * U * 3 : top.x + Math.cos(T * b.w + b.ph) * R * 1.4;
+      const y = sit ? top.y - U * 0.8 : top.y - R * 0.9 + Math.sin(T * b.w * 1.7 + b.ph) * R * 0.6;
+      const fl = sit ? 0.5 + 0.5 * Math.abs(Math.sin(T * 3)) : Math.abs(Math.cos(T * 16 + b.ph));
+      c.save(); c.translate(x, y);
+      for (const side of [-1, 1]) {
+        c.save(); c.scale(side * fl, 1);
+        ell(c, U * 1.1, -U * 0.7, U * 1.2, U * 0.9, -0.4); fs(c, b.col[0], U * 0.25);
+        ell(c, U * 0.9, U * 0.6, U * 0.8, U * 0.6, 0.4); fs(c, b.col[1], U * 0.25);
+        c.restore();
+      }
+      ell(c, 0, 0, U * 0.3, U * 1.0); c.fillStyle = OUT; c.fill();
+      c.restore();
+    }
+  }
+  const bugs = Array.from({ length: 16 }, () => ({ x: Math.random(), y: Math.random(), ph: rand(0, TAU), f: rand(0.3, 0.8) }));
+  function drawFireflies(c) {
+    for (const f of bugs) {
+      const x = f.x * W + Math.sin(T * f.f + f.ph) * U * 8, y = GY * (0.25 + f.y * 0.75) + Math.cos(T * f.f * 1.3 + f.ph) * U * 5;
+      const a = 0.35 + 0.65 * Math.max(0, Math.sin(T * 2 + f.ph * 3));
+      const g = c.createRadialGradient(x, y, 0, x, y, U * 2.5);
+      g.addColorStop(0, `rgba(255,245,150,${a})`); g.addColorStop(1, 'rgba(255,245,150,0)');
+      c.fillStyle = g; c.fillRect(x - U * 2.5, y - U * 2.5, U * 5, U * 5);
+    }
+  }
+
+  // ---------- sfondo ----------
+  let deco = null;
+  function makeDeco() {
+    const TH = Math.min(H, W * 1.05);
+    const trees = (W < 600 ? [0.06, 0.5, 0.94] : [0.04, 0.2, 0.5, 0.8, 0.97]).map((f) => ({ x: W * f + rand(-W * 0.015, W * 0.015), h: TH * (f === 0.5 ? rand(0.34, 0.4) : rand(0.46, 0.62)), lean: rand(-0.1, 0.1) * TH, ph: rand(0, TAU) }));
+    const vines = [0.12, 0.31, 0.66, 0.88].map((f) => ({ x: W * f, len: H * rand(0.1, 0.26), ph: rand(0, TAU) }));
+    const grass = [];
+    for (let x = 0; x < W + 20; x += U * 1.6) grass.push({ x, h: rand(U * 1.5, U * 3.5), ph: rand(0, TAU) });
+    const flowers = Array.from({ length: Math.round(W / 55) }, () => ({ x: rand(0, W), y: rand(GY + U * 4, H - U * 2), c: pick(['#ff5fa2', '#ffd23f', '#ffffff', '#ff7a3d', '#b48bff']), r: rand(U * 0.6, U * 1.1) }));
+    const stars = Array.from({ length: 90 }, () => ({ x: rand(0, W), y: rand(0, GY * 0.75), r: rand(0.6, 1.8), ph: rand(0, TAU) }));
+    const clouds = [0, 1, 2, 3].map(() => ({ x: rand(0, W), y: rand(H * 0.08, H * 0.3), s: rand(0.7, 1.3) * U * 5, v: rand(1.5, 4) * U }));
+    deco = { trees, vines, grass, flowers, stars, clouds };
+  }
+  function palm(c, tr, N) {
+    const bx = tr.x, by = GY + U, tx = tr.x + tr.lean + Math.sin(T * 0.8 + tr.ph) * U * 0.6, ty = GY - tr.h;
+    const cx = bx + tr.lean * 0.15, cy = GY - tr.h * 0.5;
+    const trunk = N ? '#6b4a2e' : '#b07a43';
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < 14; i++) {
+        const a = quad(bx, by, cx, cy, tx, ty, i / 14), b = quad(bx, by, cx, cy, tx, ty, (i + 1) / 14);
+        c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]);
+        c.lineCap = 'round';
+        c.lineWidth = lerp(U * 3.2, U * 1.6, i / 14) + (pass ? 0 : U * 0.85);
+        c.strokeStyle = pass ? trunk : OUT; c.stroke();
+      }
+    }
+    c.strokeStyle = N ? '#4a321e' : '#8a5a2c'; c.lineWidth = U * 0.3;
+    for (let i = 1; i < 12; i++) {
+      const p = quad(bx, by, cx, cy, tx, ty, i / 12), w = lerp(U * 1.5, U * 0.8, i / 12);
+      c.beginPath(); c.moveTo(p[0] - w, p[1]); c.lineTo(p[0] + w, p[1] + U * 0.4); c.stroke();
+    }
+    const leaf = N ? '#1f6a3a' : '#2fae4f', rib = N ? '#164f2b' : '#1f7a3a', n = 7;
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.5 + Math.sin(T * 1.3 + tr.ph + i) * 0.06;
+      const len = tr.h * 0.4 * (i === 0 || i === n - 1 ? 0.8 : 1);
+      const ex = tx + Math.cos(a) * len, ey = ty + Math.sin(a) * len * 0.45 + len * 0.38;
+      const c1x = tx + Math.cos(a) * len * 0.55, c1y = ty + Math.sin(a) * len * 0.6 - len * 0.1;
+      const dx = c1x - tx, dy = c1y - ty, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, w = len * 0.17;
+      c.beginPath(); c.moveTo(tx, ty);
+      c.quadraticCurveTo(c1x + nx * w, c1y + ny * w, ex, ey);
+      c.quadraticCurveTo(c1x - nx * w, c1y - ny * w, tx, ty);
+      fs(c, leaf, U * 0.35);
+      c.beginPath(); c.moveTo(tx, ty); c.quadraticCurveTo(c1x, c1y, ex, ey); c.strokeStyle = rib; c.lineWidth = U * 0.3; c.stroke();
+    }
+    for (const [ox, oy] of [[-1.2, 0.9], [0.9, 1.1], [0, 1.6]]) { circ(c, tx + ox * U, ty + oy * U, U * 1.1); fs(c, N ? '#5a3b22' : '#7a4a1f', U * 0.3); }
+  }
+  function drawBg(c, dt) {
+    const N = isNight();
+    const g = c.createLinearGradient(0, 0, 0, GY);
+    if (N) { g.addColorStop(0, '#071027'); g.addColorStop(0.6, '#16305e'); g.addColorStop(1, '#2a4d7c'); }
+    else { g.addColorStop(0, '#45bdfc'); g.addColorStop(0.6, '#9be4ff'); g.addColorStop(1, '#fff1b0'); }
+    c.fillStyle = g; c.fillRect(0, 0, W, GY + 2);
+    const sx = W * 0.84, sy = H * 0.15, sr = U * 6.5;
+    if (N) {
+      for (const st of deco.stars) { c.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(T * 1.4 + st.ph)); circ(c, st.x, st.y, st.r); c.fillStyle = '#ffffff'; c.fill(); }
+      c.globalAlpha = 1;
+      circ(c, sx, sy, sr); fs(c, '#fff3c4', U * 0.4);
+      for (const [ox, oy, r] of [[-0.3, -0.2, 0.18], [0.25, 0.25, 0.12], [0.1, -0.4, 0.08]]) { circ(c, sx + ox * sr, sy + oy * sr, r * sr); c.fillStyle = '#efdc9e'; c.fill(); }
+    } else {
+      c.save(); c.translate(sx, sy); c.rotate(T * 0.15);
+      for (let i = 0; i < 12; i++) { c.rotate(TAU / 12); c.beginPath(); c.moveTo(sr * 1.15, -U * 0.9); c.lineTo(sr * 1.75, 0); c.lineTo(sr * 1.15, U * 0.9); c.closePath(); c.fillStyle = '#ffcf3a'; c.fill(); }
+      c.restore();
+      circ(c, sx, sy, sr); fs(c, '#ffe45c', U * 0.45);
+      circ(c, sx - sr * 0.32, sy - sr * 0.12, sr * 0.09); c.fillStyle = OUT; c.fill();
+      circ(c, sx + sr * 0.32, sy - sr * 0.12, sr * 0.09); c.fill();
+      c.beginPath(); c.arc(sx, sy + sr * 0.1, sr * 0.38, 0.15 * Math.PI, 0.85 * Math.PI); c.strokeStyle = OUT; c.lineWidth = U * 0.45; c.stroke();
+    }
+    for (const cl of deco.clouds) {
+      cl.x += cl.v * dt;
+      if (cl.x - cl.s * 4 > W) cl.x = -cl.s * 4;
+      c.globalAlpha = N ? 0.22 : 0.92;
+      c.fillStyle = '#ffffff';
+      for (const [ox, oy, r] of [[0, 0, 1], [1.1, 0.2, 0.8], [-1.1, 0.25, 0.75], [0.5, -0.5, 0.8], [-0.5, -0.35, 0.7]]) { circ(c, cl.x + ox * cl.s, cl.y + oy * cl.s, r * cl.s); c.fill(); }
+      c.globalAlpha = 1;
+    }
+    const hill = (base, amp, f, ph, col) => {
+      c.beginPath(); c.moveTo(0, GY + 2);
+      for (let x = 0; x <= W + 10; x += 10) c.lineTo(x, GY - base - Math.sin((x / W) * TAU * f + ph) * amp - Math.sin((x / W) * TAU * f * 2.7) * amp * 0.35);
+      c.lineTo(W, GY + 2); c.closePath(); c.fillStyle = col; c.fill();
+    };
+    hill(H * 0.17, H * 0.05, 1.3, 0.7, N ? '#1c3b4f' : '#9bd98a');
+    hill(H * 0.08, H * 0.04, 2.1, 2.2, N ? '#183f35' : '#62bd5c');
+    for (const tr of deco.trees) palm(c, tr, N);
+    for (const v of deco.vines) {
+      const sway = Math.sin(T * 1.1 + v.ph) * U * 1.2;
+      c.lineCap = 'round';
+      c.beginPath(); c.moveTo(v.x, -5); c.quadraticCurveTo(v.x - sway, v.len * 0.5, v.x + sway, v.len);
+      c.strokeStyle = OUT; c.lineWidth = U * 1.1; c.stroke();
+      c.strokeStyle = N ? '#2d6a2c' : '#3f8f3a'; c.lineWidth = U * 0.6; c.stroke();
+      for (let k = 1; k < 6; k++) {
+        const [lx, ly] = quad(v.x, -5, v.x - sway, v.len * 0.5, v.x + sway, v.len, k / 6);
+        ell(c, lx + (k % 2 ? U * 1.3 : -U * 1.3), ly, U * 1.4, U * 0.55, k % 2 ? 0.5 : -0.5); fs(c, N ? '#2f7a36' : '#55c24a', U * 0.25);
+      }
+    }
+    const gg = c.createLinearGradient(0, GY, 0, H);
+    if (N) { gg.addColorStop(0, '#2b6a3a'); gg.addColorStop(1, '#173f25'); } else { gg.addColorStop(0, '#6fcf4f'); gg.addColorStop(1, '#3f9e3c'); }
+    c.fillStyle = gg; c.fillRect(0, GY, W, H - GY);
+    c.strokeStyle = OUT; c.lineWidth = U * 0.4;
+    c.beginPath(); c.moveTo(0, GY); c.lineTo(W, GY); c.stroke();
+    c.fillStyle = N ? '#3a8a49' : '#4fb63f';
+    for (const b of deco.grass) {
+      const sw = Math.sin(T * 2 + b.ph) * U * 0.6;
+      c.beginPath(); c.moveTo(b.x - U * 0.7, GY + 1); c.lineTo(b.x + sw, GY - b.h); c.lineTo(b.x + U * 0.7, GY + 1); c.closePath(); c.fill();
+    }
+    for (const f of deco.flowers) {
+      for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU; circ(c, f.x + Math.cos(a) * f.r, f.y + Math.sin(a) * f.r, f.r * 0.75); c.fillStyle = f.c; c.fill(); }
+      circ(c, f.x, f.y, f.r * 0.55); c.fillStyle = '#ffb000'; c.fill();
+    }
+    for (const [x, dir] of [[0, 1], [W, -1]]) {
+      for (const [ox, oy, r] of [[0.2, 0.02, 9], [1.2, 0.05, 7], [0.6, 0.0, 8]]) { circ(c, x + dir * ox * U * 10, H - oy * H + U * 3, r * U); fs(c, N ? '#1d5530' : '#2f9a45', U * 0.4); }
+    }
+  }
+
+  // ---------- regia ----------
+  const actors = [];
+  let nextSmall = 1.2, nextDino = REDUCE ? Infinity : 9, dino = null, bag = [];
+  const SMALL = [Parrot, Monkey, Frog, Snake, Elephant, Ptero];
+  function spawnSmall() {
+    if (actors.filter((a) => !a.big).length >= 2) return;
+    if (!bag.length) bag = shuffle(SMALL.slice());
+    const Cls = bag.pop();
+    if (actors.some((a) => a instanceof Cls)) return;
+    if (Cls.needs) {
+      const free = freeLetters();
+      if (!free.length) return;
+      actors.push(new Cls(pick(free)));
+    } else actors.push(new Cls());
+  }
+  scene.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('a')) return;
+    const r = scene.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    for (const a of actors.slice().reverse()) if (a.hit && a.hit(x, y)) { a.poke(); return; }
+    for (let i = 0; i < 5; i++) part({ kind: 'leaf', x, y, vx: rand(-U * 18, U * 18), vy: rand(-U * 35, -U * 10), g: G * 0.08, life: 1.6, r: U * 1.2, rot: rand(0, TAU), vr: rand(-5, 5), color: pick(LEAF) });
+  });
+
+  function resize() {
+    W = scene.clientWidth; H = scene.clientHeight;
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    for (const cv of [bg, fg]) { cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
+    U = Math.min(W, H) / 100;
+    GY = Math.round(H - Math.max(120, H * (H > W * 1.3 ? 0.34 : 0.27)));
+    G = H * 3;
+    const n = Math.max(1, letters.length);
+    const size = clamp(Math.min(W / (n * (H > W * 1.3 ? 1.4 : 1.55)), H * 0.36), 96, 330);
+    letters.forEach((L, i) => L.layout((W * (i + 1)) / (n + 1), size));
+    signsBox.style.setProperty('--sign-max', Math.round((W / (n + 1)) * 0.95) + 'px');
+    makeDeco();
+  }
+
+  function frame(now) {
+    let dt = Math.min(0.05, (now - last) / 1000) || 0.016;
+    last = now;
+    if (REDUCE) dt = 0;
+    T += dt;
+    if (!REDUCE) {
+      if (!dino) { nextSmall -= dt; if (nextSmall <= 0) { spawnSmall(); nextSmall = rand(2.5, 5); } }
+      nextDino -= dt;
+      if (nextDino <= 0 && !dino) {
+        const free = freeLetters();
+        if (free.length) {
+          actors.forEach((a) => a.flee && a.flee());
+          dino = new TRex(pick(free));
+          actors.unshift(dino);
+          nextDino = rand(22, 34);
+        } else nextDino = 2;
+      }
+    }
+    for (let i = actors.length - 1; i >= 0; i--) {
+      if (!actors[i].update(dt)) {
+        const [a] = actors.splice(i, 1);
+        if (a === dino) dino = null;
+        if (a.cleanup) a.cleanup();
+      }
+    }
+    for (const L of letters) L.update(dt);
+    shakeAmp *= Math.exp(-7 * dt);
+    scene.style.transform = shakeAmp > 0.3 ? `translate(${((Math.random() - 0.5) * 2 * shakeAmp).toFixed(1)}px, ${((Math.random() - 0.5) * 2 * shakeAmp).toFixed(1)}px)` : '';
+    for (const L of letters) L.apply();
+    cb.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawBg(cb, dt);
+    cf.setTransform(DPR, 0, 0, DPR, 0, 0);
+    cf.clearRect(0, 0, W, H);
+    if (isNight()) drawFireflies(cf);
+    drawButterflies(cf);
+    for (const a of actors) a.draw(cf);
+    drawParts(cf, dt);
+    drawBubbles(cf, dt);
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  window.addEventListener('resize', resize);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
+  if (REDUCE && letters.length) {
+    // Movimento ridotto: una scena ferma, con un pappagallo e una rana sulle lettere.
+    const p = new Parrot(letters[0]); p.state = 'peck'; p.t = 0.3; actors.push(p);
+    if (letters[1]) { const f = new Frog(); f.state = 'sit'; f.i = f.plan.findIndex((s) => s.L === letters[1]); f.t = 1.2; f.fly = null; actors.push(f); }
+  }
+  requestAnimationFrame(frame);
+})();
+
+</script>
+</body>
+</html>
