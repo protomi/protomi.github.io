@@ -1,29 +1,13 @@
-Copyright (c) 2026 Michele Miccinesi
+   Copyright (c) 2026 Michele Miccinesi. Tutti i diritti riservati.
 
-Questo sito contiene due tipi di materiale, con due licenze diverse.
+   Gioco in preparazione perenne.
 
-1. CONTENUTI DIDATTICI (testi, problemi, domande, note, disegni e illustrazioni)
+   Si può giocare dal sito, ma non copiare, modificare o
+   ridistribuire senza il permesso scritto dell'autore.
 
-   Licenza Creative Commons Attribuzione - Non commerciale - Condividi allo
-   stesso modo 4.0 Internazionale (CC BY-NC-SA 4.0).
-   Testo completo: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.it
-
-   Puoi copiarli e adattarli per scopi non commerciali, citando l'autore
-   (Michele Miccinesi) e distribuendo i lavori derivati con la stessa licenza.
-
-2. CODICE (HTML, CSS e JavaScript delle pagine)
-
-   MIT License
-
-   Permission is hereby granted, free of charge, to any person obtaining a copy
-   of this software and associated documentation files (the "Software"), to deal
-   in the Software without restriction, including without limitation the rights
-   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-   copies of the Software, and to permit persons to whom the Software is
-   furnished to do so, subject to the following conditions:
-
-   The above copyright notice and this permission notice shall be included in all
-   copies or substantial portions of the Software.
+   Il gioco contiene librerie di altri autori, ciascuna con la sua licenza
+   (three.js, licenza MIT; Rapier, licenza Apache 2.0): i testi completi sono
+   in game/licenze-terze-parti.txt.
 
    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

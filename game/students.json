@@ -1,0 +1,15 @@
+{
+  "students": [
+    {
+      "id": "b",
+      "letter": "B",
+      "color": "#ff8a1f",
+      "scaryContentVersion": "realistic"
+    },
+    {
+      "id": "m",
+      "letter": "M",
+      "color": "#8b5cf6"
+    }
+  ]
+}

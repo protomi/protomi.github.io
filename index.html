@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Manbassa</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233fae4f'/%3E%3Cpath d='M14 46c10-4 14-20 18-30 4 10 8 26 18 30' fill='none' stroke='%23fff' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
 <meta name="description" content="Chi studia oggi? Scegli la tua lettera ed entra nella giungla della matematica.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
-<style>
+<style data-src="home/home.css">
 /* Pagina iniziale: una giungla a tutto schermo. Dietro il cielo e gli alberi (canvas #bg),
    in mezzo le lettere degli studenti (SVG, si muovono con la fisica), davanti gli animali (#fg).
    Di giorno nel tema chiaro, di notte (lucciole e luna) nel tema scuro. */
@@ -128,6 +129,7 @@ body { background: var(--sky); font-family: var(--font-body); -webkit-tap-highli
 </style>
 </head>
 <body>
+<script>window.STUDENTS = [{"id":"b","letter":"B","color":"#ff8a1f","dark":"#c4560a","sign":"Entra!","scaryContentVersion":"realistic","href":"b/index.html"},{"id":"m","letter":"M","color":"#8b5cf6","dark":"#5b2fc2","sign":"Presto!","href":null}];</script>
 <div id="scene">
   <canvas id="bg" aria-hidden="true"></canvas>
   <div id="letters"></div>
@@ -138,16 +140,7 @@ body { background: var(--sky); font-family: var(--font-body); -webkit-tap-highli
   <nav id="signs" aria-label="Studenti"></nav>
   <footer class="foot">Manbassa · © 2026 Michele Miccinesi</footer>
 </div>
-<script>
-/* Gli studenti della pagina iniziale. Per aggiungerne uno basta una riga.
-   href: dove porta la lettera (null = pagina non ancora pronta). */
-window.STUDENTS = [
-  { letter: 'B', color: '#ff8a1f', dark: '#c4560a', href: 'officine/fractions.html', sign: 'Officina delle frazioni' },
-  { letter: 'M', color: '#8b5cf6', dark: '#5b2fc2', href: null, sign: 'Presto!' },
-];
-
-</script>
-<script>
+<script data-src="home/jungle.js">
 /* Pagina iniziale: la giungla.
    - Le lettere degli studenti stanno in piedi sull'erba e hanno una piccola fisica
      (saltano, rimbalzano, si schiacciano, tornano al loro posto).
@@ -160,1118 +153,1150 @@ window.STUDENTS = [
 (function () {
   'use strict';
   const TAU = Math.PI * 2;
-  const rand = (a, b) => a + Math.random() * (b - a);
-  const pick = (a) => a[Math.floor(Math.random() * a.length)];
-  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-  const lerp = (a, b, t) => a + (b - a) * t;
-  const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+  const randomBetween = (min, max) => min + Math.random() * (max - min);
+  const randomItem = (items) => items[Math.floor(Math.random() * items.length)];
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const lerp = (from, to, t) => from + (to - from) * t;
+  const smoothstep = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const shuffle = (items) => { for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [items[i], items[j]] = [items[j], items[i]]; } return items; };
+  const isReducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const darkSchemeQuery = matchMedia('(prefers-color-scheme: dark)');
   const isNight = () => {
-    const t = document.documentElement.getAttribute('data-theme');
-    return t ? t === 'dark' : darkMQ.matches;
+    const theme = document.documentElement.getAttribute('data-theme');
+    return theme ? theme === 'dark' : darkSchemeQuery.matches;
   };
-  const OUT = '#2b1b3d';
-  const FONT = '"Luckiest Guy", "Arial Black", Impact, sans-serif';
-  const SVGNS = 'http://www.w3.org/2000/svg';
+  const OUTLINE_COLOR = '#2b1b3d';
+  const FONT_FAMILY = '"Luckiest Guy", "Arial Black", Impact, sans-serif';
+  const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+
+  const UNITS_PER_SHORT_SIDE = 100;
+  const MAX_PIXEL_RATIO = 2;
+  const PORTRAIT_ASPECT_RATIO = 1.3;
+  const MIN_GROUND_DEPTH_PX = 120;
+  const GROUND_DEPTH_FRACTION_PORTRAIT = 0.34;
+  const GROUND_DEPTH_FRACTION_LANDSCAPE = 0.27;
+  const GRAVITY_SCENE_HEIGHTS_PER_SECOND_SQUARED = 3;
+  const LETTER_MIN_SIZE_PX = 96;
+  const LETTER_MAX_SIZE_PX = 330;
+  const MIN_BOUNCE_SPEED_PX_PER_SECOND = 250;
+  const BOUNCE_RESTITUTION = 0.3;
+  const HARD_LANDING_SPEED_PX_PER_SECOND = 450;
+  const MAX_FRAME_SECONDS = 0.05;
+  const FALLBACK_FRAME_SECONDS = 0.016;
+  const MAX_BUBBLES = 14;
+  const MAX_PARTICLES = 260;
+  const MAX_SMALL_ANIMALS = 2;
+  const FIRST_SMALL_ANIMAL_SECONDS = 1.2;
+  const SMALL_ANIMAL_MIN_INTERVAL_SECONDS = 2.5;
+  const SMALL_ANIMAL_MAX_INTERVAL_SECONDS = 5;
+  const FIRST_TREX_SECONDS = 9;
+  const TREX_MIN_INTERVAL_SECONDS = 22;
+  const TREX_MAX_INTERVAL_SECONDS = 34;
+  const TREX_RETRY_SECONDS = 2;
 
   const scene = document.getElementById('scene');
-  const bg = document.getElementById('bg'), fg = document.getElementById('fg');
-  const cb = bg.getContext('2d'), cf = fg.getContext('2d');
+  const backgroundCanvas = document.getElementById('bg'), foregroundCanvas = document.getElementById('fg');
+  const backgroundContext = backgroundCanvas.getContext('2d'), foregroundContext = foregroundCanvas.getContext('2d');
   const lettersBox = document.getElementById('letters'), signsBox = document.getElementById('signs');
-  let W = 0, H = 0, DPR = 1, U = 4, GY = 0, G = 2500;
-  let T = 0, shakeAmp = 0, last = performance.now();
+  let sceneWidthPx = 0, sceneHeightPx = 0, pixelRatio = 1, unitPx = 4, groundY = 0, gravityPxPerSecondSquared = 2500;
+  let elapsedSeconds = 0, screenShakePx = 0, lastFrameMs = performance.now();
 
   // ---------- titolo ----------
-  const h1 = document.querySelector('.title h1');
-  [...'Chi studia oggi?'].forEach((ch, i) => {
-    const sp = document.createElement('span');
-    sp.setAttribute('aria-hidden', 'true');
-    if (ch === ' ') { sp.className = 'sp'; sp.textContent = ' '; } else sp.textContent = ch;
-    sp.style.setProperty('--i', i);
-    h1.append(sp);
+  const titleHeading = document.querySelector('.title h1');
+  [...'Chi studia oggi?'].forEach((character, index) => {
+    const characterSpan = document.createElement('span');
+    characterSpan.setAttribute('aria-hidden', 'true');
+    if (character === ' ') { characterSpan.className = 'sp'; characterSpan.textContent = ' '; } else characterSpan.textContent = character;
+    characterSpan.style.setProperty('--i', index);
+    titleHeading.append(characterSpan);
   });
 
   // ---------- disegno: aiuti ----------
-  function ell(c, x, y, rx, ry, rot = 0) { c.beginPath(); c.ellipse(x, y, Math.abs(rx), Math.abs(ry), rot, 0, TAU); }
-  function circ(c, x, y, r) { c.beginPath(); c.arc(x, y, Math.abs(r), 0, TAU); }
-  function fs(c, fill, lw) { c.fillStyle = fill; c.fill(); c.lineWidth = lw || U * 0.42; c.strokeStyle = OUT; c.stroke(); }
-  function thick(c, pts, w, color) {
-    c.lineCap = 'round'; c.lineJoin = 'round';
-    c.beginPath();
-    pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
-    c.strokeStyle = OUT; c.lineWidth = w + U * 0.85; c.stroke();
-    c.strokeStyle = color; c.lineWidth = w; c.stroke();
+  function traceEllipse(context, x, y, radiusX, radiusY, rotationRadians = 0) { context.beginPath(); context.ellipse(x, y, Math.abs(radiusX), Math.abs(radiusY), rotationRadians, 0, TAU); }
+  function traceCircle(context, x, y, radius) { context.beginPath(); context.arc(x, y, Math.abs(radius), 0, TAU); }
+  function fillAndOutline(context, fillColor, lineWidth) { context.fillStyle = fillColor; context.fill(); context.lineWidth = lineWidth || unitPx * 0.42; context.strokeStyle = OUTLINE_COLOR; context.stroke(); }
+  function strokeOutlinedLine(context, points, width, color) {
+    context.lineCap = 'round'; context.lineJoin = 'round';
+    context.beginPath();
+    points.forEach((point, i) => (i ? context.lineTo(point[0], point[1]) : context.moveTo(point[0], point[1])));
+    context.strokeStyle = OUTLINE_COLOR; context.lineWidth = width + unitPx * 0.85; context.stroke();
+    context.strokeStyle = color; context.lineWidth = width; context.stroke();
   }
-  function tri(c, a, b, d, fill) {
-    c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.closePath();
-    c.fillStyle = fill; c.fill(); c.lineWidth = U * 0.2; c.strokeStyle = OUT; c.stroke();
+  function fillOutlinedTriangle(context, cornerA, cornerB, cornerC, fillColor) {
+    context.beginPath(); context.moveTo(cornerA[0], cornerA[1]); context.lineTo(cornerB[0], cornerB[1]); context.lineTo(cornerC[0], cornerC[1]); context.closePath();
+    context.fillStyle = fillColor; context.fill(); context.lineWidth = unitPx * 0.2; context.strokeStyle = OUTLINE_COLOR; context.stroke();
   }
-  function roundRect(c, x, y, w, h, r) {
-    c.beginPath();
-    c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
-    c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  function traceRoundedRect(context, x, y, width, height, radius) {
+    context.beginPath();
+    context.moveTo(x + radius, y); context.arcTo(x + width, y, x + width, y + height, radius); context.arcTo(x + width, y + height, x, y + height, radius);
+    context.arcTo(x, y + height, x, y, radius); context.arcTo(x, y, x + width, y, radius); context.closePath();
   }
-  const quad = (x0, y0, x1, y1, x2, y2, t) => [(1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * x1 + t * t * x2, (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * y1 + t * t * y2];
+  const pointOnQuadraticCurve = (startX, startY, controlX, controlY, endX, endY, t) => [(1 - t) * (1 - t) * startX + 2 * (1 - t) * t * controlX + t * t * endX, (1 - t) * (1 - t) * startY + 2 * (1 - t) * t * controlY + t * t * endY];
 
   // ---------- fumetti e particelle ----------
-  const bubbles = [], parts = [];
-  function bubble(text, x, y, o = {}) {
-    if (bubbles.length > 14) bubbles.shift();
-    bubbles.push({ text, x, y, t: 0, life: o.life || 1.3, size: o.size || U * 3, color: o.color || '#ffffff' });
+  const bubbles = [], particles = [];
+  function showBubble(text, x, y, options = {}) {
+    if (bubbles.length > MAX_BUBBLES) bubbles.shift();
+    bubbles.push({ text, x, y, ageSeconds: 0, lifetimeSeconds: options.lifetimeSeconds || 1.3, fontSizePx: options.fontSizePx || unitPx * 3, color: options.color || '#ffffff' });
   }
-  function drawBubbles(c, dt) {
+  function drawBubbles(context, deltaSeconds) {
     for (let i = bubbles.length - 1; i >= 0; i--) {
-      const b = bubbles[i];
-      b.t += dt;
-      if (b.t > b.life) { bubbles.splice(i, 1); continue; }
-      const k = b.t / b.life, pop = Math.min(1, b.t / 0.12);
-      const sc = (0.55 + 0.45 * pop) * (k > 0.8 ? 1 - (k - 0.8) * 2.5 : 1);
-      c.font = `${b.size}px ${FONT}`;
-      const tw = c.measureText(b.text).width, pw = tw + b.size * 1.0, ph = b.size * 1.5;
-      const x = clamp(b.x, pw / 2 + 8, W - pw / 2 - 8), y = clamp(b.y - b.t * U * 4, ph, H - ph);
-      c.save();
-      c.translate(x, y); c.scale(sc, sc); c.rotate(Math.sin(b.t * 7) * 0.05);
-      roundRect(c, -pw / 2, -ph / 2, pw, ph, ph * 0.45);
-      fs(c, b.color, U * 0.45);
-      c.fillStyle = OUT; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText(b.text, 0, b.size * 0.08);
-      c.restore();
+      const bubble = bubbles[i];
+      bubble.ageSeconds += deltaSeconds;
+      if (bubble.ageSeconds > bubble.lifetimeSeconds) { bubbles.splice(i, 1); continue; }
+      const lifeFraction = bubble.ageSeconds / bubble.lifetimeSeconds, popProgress = Math.min(1, bubble.ageSeconds / 0.12);
+      const scale = (0.55 + 0.45 * popProgress) * (lifeFraction > 0.8 ? 1 - (lifeFraction - 0.8) * 2.5 : 1);
+      context.font = `${bubble.fontSizePx}px ${FONT_FAMILY}`;
+      const textWidth = context.measureText(bubble.text).width, boxWidth = textWidth + bubble.fontSizePx * 1.0, boxHeight = bubble.fontSizePx * 1.5;
+      const x = clamp(bubble.x, boxWidth / 2 + 8, sceneWidthPx - boxWidth / 2 - 8), y = clamp(bubble.y - bubble.ageSeconds * unitPx * 4, boxHeight, sceneHeightPx - boxHeight);
+      context.save();
+      context.translate(x, y); context.scale(scale, scale); context.rotate(Math.sin(bubble.ageSeconds * 7) * 0.05);
+      traceRoundedRect(context, -boxWidth / 2, -boxHeight / 2, boxWidth, boxHeight, boxHeight * 0.45);
+      fillAndOutline(context, bubble.color, unitPx * 0.45);
+      context.fillStyle = OUTLINE_COLOR; context.textAlign = 'center'; context.textBaseline = 'middle';
+      context.fillText(bubble.text, 0, bubble.fontSizePx * 0.08);
+      context.restore();
     }
   }
-  function part(p) {
-    if (parts.length > 260) parts.shift();
-    parts.push(Object.assign({ t: 0, life: 1, g: G * 0.6, vx: 0, vy: 0, r: U, color: '#ffffff', kind: 'dot', rot: 0, vr: 0 }, p));
+  function addParticle(particle) {
+    if (particles.length > MAX_PARTICLES) particles.shift();
+    particles.push(Object.assign({ ageSeconds: 0, lifetimeSeconds: 1, gravity: gravityPxPerSecondSquared * 0.6, velocityX: 0, velocityY: 0, radius: unitPx, color: '#ffffff', kind: 'dot', rotationRadians: 0, spinRadiansPerSecond: 0 }, particle));
   }
-  function dust(x, y, n) {
-    const col = isNight() ? '#8f8173' : '#ead7ae';
-    for (let i = 0; i < n; i++) part({ x: x + rand(-U * 5, U * 5), y, vx: rand(-U * 25, U * 25), vy: rand(-U * 30, -U * 6), g: G * 0.05, r: rand(U, U * 2.4), color: col, life: rand(0.5, 1), kind: 'dust' });
+  function kickUpDust(x, y, count) {
+    const color = isNight() ? '#8f8173' : '#ead7ae';
+    for (let i = 0; i < count; i++) addParticle({ x: x + randomBetween(-unitPx * 5, unitPx * 5), y, velocityX: randomBetween(-unitPx * 25, unitPx * 25), velocityY: randomBetween(-unitPx * 30, -unitPx * 6), gravity: gravityPxPerSecondSquared * 0.05, radius: randomBetween(unitPx, unitPx * 2.4), color, lifetimeSeconds: randomBetween(0.5, 1), kind: 'dust' });
   }
-  const LEAF = ['#3fb54a', '#7fd14a', '#2b9a45', '#b7e04a'];
-  function leaves(n) {
-    for (let i = 0; i < n; i++) part({ x: rand(0, W), y: rand(-U * 5, H * 0.25), vx: rand(-U * 8, U * 8), vy: rand(U * 5, U * 15), g: G * 0.012, r: rand(U * 1, U * 1.8), color: pick(LEAF), life: rand(2.5, 4), kind: 'leaf', rot: rand(0, TAU), vr: rand(-3, 3) });
+  const LEAF_COLORS = ['#3fb54a', '#7fd14a', '#2b9a45', '#b7e04a'];
+  function dropLeaves(count) {
+    for (let i = 0; i < count; i++) addParticle({ x: randomBetween(0, sceneWidthPx), y: randomBetween(-unitPx * 5, sceneHeightPx * 0.25), velocityX: randomBetween(-unitPx * 8, unitPx * 8), velocityY: randomBetween(unitPx * 5, unitPx * 15), gravity: gravityPxPerSecondSquared * 0.012, radius: randomBetween(unitPx * 1, unitPx * 1.8), color: randomItem(LEAF_COLORS), lifetimeSeconds: randomBetween(2.5, 4), kind: 'leaf', rotationRadians: randomBetween(0, TAU), spinRadiansPerSecond: randomBetween(-3, 3) });
   }
-  function drawParts(c, dt) {
-    for (let i = parts.length - 1; i >= 0; i--) {
-      const p = parts[i];
-      p.t += dt;
-      if (p.t > p.life) { parts.splice(i, 1); continue; }
-      p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
-      const k = p.t / p.life;
-      c.save();
-      if (p.kind === 'dust') {
-        c.globalAlpha = 0.7 * (1 - k);
-        circ(c, p.x, p.y, p.r * (1 + k * 1.5)); c.fillStyle = p.color; c.fill();
-      } else if (p.kind === 'drop') {
-        c.globalAlpha = 1 - k * 0.6;
-        ell(c, p.x, p.y, p.r * 0.7, p.r, Math.atan2(p.vy, p.vx) - Math.PI / 2); c.fillStyle = p.color; c.fill();
-      } else if (p.kind === 'leaf') {
-        c.globalAlpha = k > 0.85 ? (1 - k) / 0.15 : 1;
-        c.translate(p.x + Math.sin(p.t * 3) * U * 2, p.y); c.rotate(p.rot);
-        ell(c, 0, 0, p.r * 1.6, p.r * 0.7); fs(c, p.color, U * 0.25);
+  function drawParticles(context, deltaSeconds) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const particle = particles[i];
+      particle.ageSeconds += deltaSeconds;
+      if (particle.ageSeconds > particle.lifetimeSeconds) { particles.splice(i, 1); continue; }
+      particle.velocityY += particle.gravity * deltaSeconds; particle.x += particle.velocityX * deltaSeconds; particle.y += particle.velocityY * deltaSeconds; particle.rotationRadians += particle.spinRadiansPerSecond * deltaSeconds;
+      const lifeFraction = particle.ageSeconds / particle.lifetimeSeconds;
+      context.save();
+      if (particle.kind === 'dust') {
+        context.globalAlpha = 0.7 * (1 - lifeFraction);
+        traceCircle(context, particle.x, particle.y, particle.radius * (1 + lifeFraction * 1.5)); context.fillStyle = particle.color; context.fill();
+      } else if (particle.kind === 'drop') {
+        context.globalAlpha = 1 - lifeFraction * 0.6;
+        traceEllipse(context, particle.x, particle.y, particle.radius * 0.7, particle.radius, Math.atan2(particle.velocityY, particle.velocityX) - Math.PI / 2); context.fillStyle = particle.color; context.fill();
+      } else if (particle.kind === 'leaf') {
+        context.globalAlpha = lifeFraction > 0.85 ? (1 - lifeFraction) / 0.15 : 1;
+        context.translate(particle.x + Math.sin(particle.ageSeconds * 3) * unitPx * 2, particle.y); context.rotate(particle.rotationRadians);
+        traceEllipse(context, 0, 0, particle.radius * 1.6, particle.radius * 0.7); fillAndOutline(context, particle.color, unitPx * 0.25);
       } else {
-        c.globalAlpha = 1 - k;
-        circ(c, p.x, p.y, p.r); c.fillStyle = p.color; c.fill();
+        context.globalAlpha = 1 - lifeFraction;
+        traceCircle(context, particle.x, particle.y, particle.radius); context.fillStyle = particle.color; context.fill();
       }
-      c.restore();
+      context.restore();
     }
   }
-  function shake(a) { if (!REDUCE) shakeAmp = Math.max(shakeAmp, a); }
+  function shakeScreen(amplitudePx) { if (!isReducedMotion) screenShakePx = Math.max(screenShakePx, amplitudePx); }
 
   // ---------- le lettere ----------
   class Letter {
-    constructor(data, i) {
-      this.data = data; this.i = i;
-      this.el = document.createElement('a');
-      this.el.className = 'letter';
-      this.el.tabIndex = -1;
-      this.el.setAttribute('aria-hidden', 'true');
-      if (data.href) this.el.href = data.href;
-      this.svg = document.createElementNS(SVGNS, 'svg');
-      this.back = document.createElementNS(SVGNS, 'text');
-      this.face = document.createElementNS(SVGNS, 'text');
-      this.shine = document.createElementNS(SVGNS, 'text');
-      for (const t of [this.back, this.face, this.shine]) { t.textContent = data.letter; t.setAttribute('text-anchor', 'middle'); this.svg.append(t); }
-      this.back.setAttribute('fill', data.dark); this.back.setAttribute('stroke', OUT);
-      this.face.setAttribute('fill', data.color); this.face.setAttribute('stroke', OUT);
-      this.shine.setAttribute('fill', 'none'); this.shine.setAttribute('stroke', 'rgba(255,255,255,0.55)');
-      this.el.append(this.svg);
-      lettersBox.append(this.el);
+    constructor(student, index) {
+      this.student = student; this.index = index;
+      this.element = document.createElement('a');
+      this.element.className = 'letter';
+      this.element.tabIndex = -1;
+      this.element.setAttribute('aria-hidden', 'true');
+      if (student.href) this.element.href = student.href;
+      this.svg = document.createElementNS(SVG_NAMESPACE, 'svg');
+      this.shadowText = document.createElementNS(SVG_NAMESPACE, 'text');
+      this.faceText = document.createElementNS(SVG_NAMESPACE, 'text');
+      this.shineText = document.createElementNS(SVG_NAMESPACE, 'text');
+      for (const text of [this.shadowText, this.faceText, this.shineText]) { text.textContent = student.letter; text.setAttribute('text-anchor', 'middle'); this.svg.append(text); }
+      this.shadowText.setAttribute('fill', student.dark); this.shadowText.setAttribute('stroke', OUTLINE_COLOR);
+      this.faceText.setAttribute('fill', student.color); this.faceText.setAttribute('stroke', OUTLINE_COLOR);
+      this.shineText.setAttribute('fill', 'none'); this.shineText.setAttribute('stroke', 'rgba(255,255,255,0.55)');
+      this.element.append(this.svg);
+      lettersBox.append(this.element);
       this.sign = document.createElement('a');
       this.sign.className = 'sign';
-      this.sign.style.setProperty('--tilt', (i % 2 ? 2.5 : -2.5) + 'deg');
-      if (data.href) this.sign.href = data.href; else { this.sign.href = '#'; this.sign.setAttribute('role', 'button'); }
-      this.sign.setAttribute('aria-label', `${data.letter}: ${data.sign}`);
-      this.sign.innerHTML = `<span class="board">${data.sign}</span><span class="post"></span>`;
+      this.sign.style.setProperty('--tilt', (index % 2 ? 2.5 : -2.5) + 'deg');
+      if (student.href) this.sign.href = student.href; else { this.sign.href = '#'; this.sign.setAttribute('role', 'button'); }
+      this.sign.setAttribute('aria-label', `${student.letter}: ${student.sign}`);
+      this.sign.innerHTML = `<span class="board">${student.sign}</span><span class="post"></span>`;
       signsBox.append(this.sign);
-      const onClick = (e) => this.click(e);
-      this.el.addEventListener('click', onClick);
+      const onClick = (event) => this.onClicked(event);
+      this.element.addEventListener('click', onClick);
       this.sign.addEventListener('click', onClick);
-      Object.assign(this, { dx: 0, dy: 0, vx: 0, vy: 0, rot: 0, vr: 0, sq: 1, sqv: 0, shake: 0, holder: null, target: false, pdx: 0, pdy: 0, w: 100, h: 100, ax: 0, ay: 0 });
+      Object.assign(this, { offsetX: 0, offsetY: 0, velocityX: 0, velocityY: 0, rotationRadians: 0, spinRadiansPerSecond: 0, squash: 1, squashVelocity: 0, jitter: 0, holder: null, isTargeted: false, previousOffsetX: 0, previousOffsetY: 0, glyphWidth: 100, glyphHeight: 100, anchorX: 0, anchorY: 0 });
     }
-    layout(cx, size) {
-      cf.font = `${size}px ${FONT}`;
-      const m = cf.measureText(this.data.letter);
-      const asc = m.actualBoundingBoxAscent || size * 0.72, wid = m.width;
-      const pad = size * 0.14;
-      const bw = wid + 2 * pad, bh = asc + 2 * pad;
-      this.w = wid; this.h = asc; this.ax = cx; this.ay = GY;
-      Object.assign(this.el.style, { left: cx - bw / 2 + 'px', top: GY - asc - pad + 'px', width: bw + 'px', height: bh + 'px', transformOrigin: `50% ${asc + pad}px` });
-      this.svg.setAttribute('width', bw); this.svg.setAttribute('height', bh);
-      const set = (t, dx, dy, sw) => {
-        t.setAttribute('x', bw / 2 + dx); t.setAttribute('y', asc + pad + dy);
-        t.setAttribute('font-size', size); t.setAttribute('stroke-width', sw);
+    layout(centerX, fontSizePx) {
+      foregroundContext.font = `${fontSizePx}px ${FONT_FAMILY}`;
+      const metrics = foregroundContext.measureText(this.student.letter);
+      const ascent = metrics.actualBoundingBoxAscent || fontSizePx * 0.72, glyphWidth = metrics.width;
+      const padding = fontSizePx * 0.14;
+      const boxWidth = glyphWidth + 2 * padding, boxHeight = ascent + 2 * padding;
+      this.glyphWidth = glyphWidth; this.glyphHeight = ascent; this.anchorX = centerX; this.anchorY = groundY;
+      Object.assign(this.element.style, { left: centerX - boxWidth / 2 + 'px', top: groundY - ascent - padding + 'px', width: boxWidth + 'px', height: boxHeight + 'px', transformOrigin: `50% ${ascent + padding}px` });
+      this.svg.setAttribute('width', boxWidth); this.svg.setAttribute('height', boxHeight);
+      const placeText = (text, dx, dy, strokeWidth) => {
+        text.setAttribute('x', boxWidth / 2 + dx); text.setAttribute('y', ascent + padding + dy);
+        text.setAttribute('font-size', fontSizePx); text.setAttribute('stroke-width', strokeWidth);
       };
-      set(this.back, size * 0.035, size * 0.05, size * 0.06);
-      set(this.face, 0, 0, size * 0.06);
-      set(this.shine, -size * 0.012, -size * 0.016, size * 0.012);
-      Object.assign(this.sign.style, { left: cx + 'px', top: GY + U * 1.2 + 'px' });
+      placeText(this.shadowText, fontSizePx * 0.035, fontSizePx * 0.05, fontSizePx * 0.06);
+      placeText(this.faceText, 0, 0, fontSizePx * 0.06);
+      placeText(this.shineText, -fontSizePx * 0.012, -fontSizePx * 0.016, fontSizePx * 0.012);
+      Object.assign(this.sign.style, { left: centerX + 'px', top: groundY + unitPx * 1.2 + 'px' });
     }
-    top() { const h = this.h * this.sq; return { x: this.ax + this.dx + h * Math.sin(this.rot), y: this.ay + this.dy - h * Math.cos(this.rot) }; }
-    center() { const h = this.h * this.sq * 0.5; return { x: this.ax + this.dx + h * Math.sin(this.rot), y: this.ay + this.dy - h * Math.cos(this.rot) }; }
-    jump(v, spin) {
+    topPoint() { const height = this.glyphHeight * this.squash; return { x: this.anchorX + this.offsetX + height * Math.sin(this.rotationRadians), y: this.anchorY + this.offsetY - height * Math.cos(this.rotationRadians) }; }
+    centerPoint() { const halfHeight = this.glyphHeight * this.squash * 0.5; return { x: this.anchorX + this.offsetX + halfHeight * Math.sin(this.rotationRadians), y: this.anchorY + this.offsetY - halfHeight * Math.cos(this.rotationRadians) }; }
+    jump(upwardSpeed, spin) {
       if (this.holder) return;
-      this.vy = Math.min(this.vy, -v);
-      if (this.dy > -1) this.dy = -1;
-      this.vr += spin || 0;
+      this.velocityY = Math.min(this.velocityY, -upwardSpeed);
+      if (this.offsetY > -1) this.offsetY = -1;
+      this.spinRadiansPerSecond += spin || 0;
     }
-    click(e) {
-      if (this.data.href) return; // il link porta alla pagina
-      e.preventDefault();
-      this.jump(H * 0.9, rand(-3, 3));
-      const t = this.top();
-      bubble('Presto!', t.x, t.y - U * 6, { size: U * 3.6, color: '#fff3a8' });
+    onClicked(event) {
+      if (this.student.href) return; // il link porta alla pagina
+      event.preventDefault();
+      this.jump(sceneHeightPx * 0.9, randomBetween(-3, 3));
+      const top = this.topPoint();
+      showBubble('Presto!', top.x, top.y - unitPx * 6, { fontSizePx: unitPx * 3.6, color: '#fff3a8' });
     }
-    update(dt) {
+    update(deltaSeconds) {
       if (this.holder) {
-        if (dt > 0) { this.vx = (this.dx - this.pdx) / dt; this.vy = (this.dy - this.pdy) / dt; }
+        if (deltaSeconds > 0) { this.velocityX = (this.offsetX - this.previousOffsetX) / deltaSeconds; this.velocityY = (this.offsetY - this.previousOffsetY) / deltaSeconds; }
       } else {
-        const air = this.dy < -0.5 || this.vy < -1;
-        this.vx += (-26 * this.dx - 5 * this.vx) * dt;
-        if (air) this.vy += G * dt; else this.vy += (-160 * this.dy - 18 * this.vy) * dt;
-        this.dx += this.vx * dt; this.dy += this.vy * dt;
-        if (air && this.dy >= 0) {
-          const imp = this.vy;
-          this.dy = 0;
-          this.rot = ((this.rot % TAU) + TAU + Math.PI) % TAU - Math.PI;
-          if (imp > 0) {
-            this.vy = imp > 250 ? -imp * 0.3 : 0;
-            if (imp > 450) { this.sq = 1 - Math.min(0.32, imp / 5000); dust(this.ax + this.dx, GY, 5); }
+        const isAirborne = this.offsetY < -0.5 || this.velocityY < -1;
+        this.velocityX += (-26 * this.offsetX - 5 * this.velocityX) * deltaSeconds;
+        if (isAirborne) this.velocityY += gravityPxPerSecondSquared * deltaSeconds; else this.velocityY += (-160 * this.offsetY - 18 * this.velocityY) * deltaSeconds;
+        this.offsetX += this.velocityX * deltaSeconds; this.offsetY += this.velocityY * deltaSeconds;
+        if (isAirborne && this.offsetY >= 0) {
+          const impactSpeed = this.velocityY;
+          this.offsetY = 0;
+          this.rotationRadians = ((this.rotationRadians % TAU) + TAU + Math.PI) % TAU - Math.PI;
+          if (impactSpeed > 0) {
+            this.velocityY = impactSpeed > MIN_BOUNCE_SPEED_PX_PER_SECOND ? -impactSpeed * BOUNCE_RESTITUTION : 0;
+            if (impactSpeed > HARD_LANDING_SPEED_PX_PER_SECOND) { this.squash = 1 - Math.min(0.32, impactSpeed / 5000); kickUpDust(this.anchorX + this.offsetX, groundY, 5); }
           }
         }
-        if (air) { this.rot += this.vr * dt; this.vr *= 1 - Math.min(1, dt * 0.6); }
-        else { this.vr += (-55 * this.rot - 9 * this.vr) * dt; this.rot += this.vr * dt; }
+        if (isAirborne) { this.rotationRadians += this.spinRadiansPerSecond * deltaSeconds; this.spinRadiansPerSecond *= 1 - Math.min(1, deltaSeconds * 0.6); }
+        else { this.spinRadiansPerSecond += (-55 * this.rotationRadians - 9 * this.spinRadiansPerSecond) * deltaSeconds; this.rotationRadians += this.spinRadiansPerSecond * deltaSeconds; }
       }
-      this.pdx = this.dx; this.pdy = this.dy;
-      this.sqv += (-(this.sq - 1) * 300 - 16 * this.sqv) * dt;
-      this.sq = clamp(this.sq + this.sqv * dt, 0.55, 1.4);
-      this.shake *= Math.exp(-3 * dt);
+      this.previousOffsetX = this.offsetX; this.previousOffsetY = this.offsetY;
+      this.squashVelocity += (-(this.squash - 1) * 300 - 16 * this.squashVelocity) * deltaSeconds;
+      this.squash = clamp(this.squash + this.squashVelocity * deltaSeconds, 0.55, 1.4);
+      this.jitter *= Math.exp(-3 * deltaSeconds);
     }
-    apply() {
-      const j = this.shake * U * 0.9;
-      const jx = j > 0.05 ? (Math.random() - 0.5) * j : 0, jy = j > 0.05 ? (Math.random() - 0.5) * j : 0;
-      const sx = 1 + (1 - this.sq) * 0.7;
-      this.el.style.transform = `translate(${(this.dx + jx).toFixed(1)}px, ${(this.dy + jy).toFixed(1)}px) rotate(${this.rot.toFixed(3)}rad) scale(${sx.toFixed(3)}, ${this.sq.toFixed(3)})`;
+    applyTransform() {
+      const jitterPx = this.jitter * unitPx * 0.9;
+      const jitterX = jitterPx > 0.05 ? (Math.random() - 0.5) * jitterPx : 0, jitterY = jitterPx > 0.05 ? (Math.random() - 0.5) * jitterPx : 0;
+      const widthScale = 1 + (1 - this.squash) * 0.7;
+      this.element.style.transform = `translate(${(this.offsetX + jitterX).toFixed(1)}px, ${(this.offsetY + jitterY).toFixed(1)}px) rotate(${this.rotationRadians.toFixed(3)}rad) scale(${widthScale.toFixed(3)}, ${this.squash.toFixed(3)})`;
     }
   }
-  const letters = (window.STUDENTS || []).map((d, i) => new Letter(d, i));
-  const freeLetters = () => letters.filter((L) => !L.target && !L.holder);
+  const letters = (window.STUDENTS || []).map((student, index) => new Letter(student, index));
+  const freeLetters = () => letters.filter((letter) => !letter.isTargeted && !letter.holder);
 
   // ---------- animali ----------
+  const PARROT_FLY_IN_SECONDS = 2.2;
   class Parrot {
-    constructor(L) {
-      this.L = L; L.target = true;
-      this.dir = Math.random() < 0.5 ? 1 : -1;
-      this.s = U * 6;
-      this.x = this.dir > 0 ? -this.s * 3 : W + this.s * 3; this.y = rand(H * 0.12, H * 0.3);
-      this.x0 = this.x; this.y0 = this.y;
-      this.state = 'in'; this.t = 0; this.flap = 0; this.peck = 0; this.pecks = 0;
+    constructor(letter) {
+      this.letter = letter; letter.isTargeted = true;
+      this.direction = Math.random() < 0.5 ? 1 : -1;
+      this.sizePx = unitPx * 6;
+      this.x = this.direction > 0 ? -this.sizePx * 3 : sceneWidthPx + this.sizePx * 3; this.y = randomBetween(sceneHeightPx * 0.12, sceneHeightPx * 0.3);
+      this.startX = this.x; this.startY = this.y;
+      this.state = 'in'; this.secondsInState = 0; this.flapPhase = 0; this.peckDepth = 0; this.peckCount = 0;
     }
-    perch() { const p = this.L.top(); return { x: p.x, y: p.y - this.s * 1.05 }; }
-    update(dt) {
-      this.t += dt; this.flap += dt * 15;
+    perchPoint() { const top = this.letter.topPoint(); return { x: top.x, y: top.y - this.sizePx * 1.05 }; }
+    update(deltaSeconds) {
+      this.secondsInState += deltaSeconds; this.flapPhase += deltaSeconds * 15;
       if (this.state === 'in') {
-        const k = smooth(this.t / 2.2), p = this.perch();
-        this.x = lerp(this.x0, p.x, k); this.y = lerp(this.y0, p.y, k) - Math.sin(k * Math.PI) * H * 0.1;
-        if (this.t >= 2.2) { this.state = 'peck'; this.t = 0; this.L.sq = 0.9; }
+        const progress = smoothstep(this.secondsInState / PARROT_FLY_IN_SECONDS), perch = this.perchPoint();
+        this.x = lerp(this.startX, perch.x, progress); this.y = lerp(this.startY, perch.y, progress) - Math.sin(progress * Math.PI) * sceneHeightPx * 0.1;
+        if (this.secondsInState >= PARROT_FLY_IN_SECONDS) { this.state = 'peck'; this.secondsInState = 0; this.letter.squash = 0.9; }
       } else if (this.state === 'peck') {
-        const p = this.perch(); this.x = p.x; this.y = p.y;
-        const ph = this.t * 2.4;
-        this.peck = Math.max(0, Math.sin(ph * TAU));
-        const n = Math.floor(ph + 0.25);
-        if (n > this.pecks && n <= 3) {
-          this.pecks = n;
-          this.L.vr += this.dir * 1.3; this.L.shake = 0.5;
-          bubble('toc!', p.x + this.dir * this.s * 1.4, p.y - this.s * 0.2, { size: U * 2.4 });
+        const perch = this.perchPoint(); this.x = perch.x; this.y = perch.y;
+        const peckPhase = this.secondsInState * 2.4;
+        this.peckDepth = Math.max(0, Math.sin(peckPhase * TAU));
+        const peckNumber = Math.floor(peckPhase + 0.25);
+        if (peckNumber > this.peckCount && peckNumber <= 3) {
+          this.peckCount = peckNumber;
+          this.letter.spinRadiansPerSecond += this.direction * 1.3; this.letter.jitter = 0.5;
+          showBubble('toc!', perch.x + this.direction * this.sizePx * 1.4, perch.y - this.sizePx * 0.2, { fontSizePx: unitPx * 2.4 });
         }
-        if (this.t > 1.8) this.leave('Cra!');
+        if (this.secondsInState > 1.8) this.flyAway('Cra!');
       } else {
-        this.x += this.dir * W * 0.35 * dt; this.y -= H * 0.28 * dt;
-        if (this.x < -this.s * 4 || this.x > W + this.s * 4 || this.y < -this.s * 4) return false;
+        this.x += this.direction * sceneWidthPx * 0.35 * deltaSeconds; this.y -= sceneHeightPx * 0.28 * deltaSeconds;
+        if (this.x < -this.sizePx * 4 || this.x > sceneWidthPx + this.sizePx * 4 || this.y < -this.sizePx * 4) return false;
       }
       return true;
     }
-    leave(text) {
+    flyAway(text) {
       if (this.state === 'out') return;
-      this.state = 'out'; this.t = 0; this.L.target = false;
-      bubble(text, this.x, this.y - this.s * 1.8);
+      this.state = 'out'; this.secondsInState = 0; this.letter.isTargeted = false;
+      showBubble(text, this.x, this.y - this.sizePx * 1.8);
     }
-    poke() { this.leave('CRAAA!'); }
-    flee() { this.leave('Aiuto!'); }
-    cleanup() { this.L.target = false; }
-    hit(x, y) { return Math.hypot(x - this.x, y - this.y) < this.s * 1.4; }
-    draw(c) {
-      const s = this.s, flying = this.state !== 'peck';
-      c.save(); c.translate(this.x, this.y); c.scale(this.dir, 1);
-      c.lineJoin = 'round'; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(-0.3 * s, 0.4 * s); c.lineTo(-1.45 * s, 1.55 * s); c.lineTo(-1.05 * s, 1.68 * s); c.lineTo(-0.02 * s, 0.6 * s); c.closePath(); fs(c, '#2f6fe0');
-      c.beginPath(); c.moveTo(-0.15 * s, 0.5 * s); c.lineTo(-1.1 * s, 1.85 * s); c.lineTo(-0.78 * s, 1.9 * s); c.lineTo(0.1 * s, 0.62 * s); c.closePath(); fs(c, '#ffd23f');
-      if (!flying) {
-        c.strokeStyle = OUT; c.lineWidth = s * 0.12;
-        c.beginPath(); c.moveTo(-0.12 * s, 0.7 * s); c.lineTo(-0.16 * s, 1.05 * s); c.moveTo(0.16 * s, 0.7 * s); c.lineTo(0.16 * s, 1.05 * s); c.stroke();
+    onPoked() { this.flyAway('CRAAA!'); }
+    flee() { this.flyAway('Aiuto!'); }
+    cleanUp() { this.letter.isTargeted = false; }
+    isHitAt(x, y) { return Math.hypot(x - this.x, y - this.y) < this.sizePx * 1.4; }
+    draw(context) {
+      const sizePx = this.sizePx, isFlying = this.state !== 'peck';
+      context.save(); context.translate(this.x, this.y); context.scale(this.direction, 1);
+      context.lineJoin = 'round'; context.lineCap = 'round';
+      context.beginPath(); context.moveTo(-0.3 * sizePx, 0.4 * sizePx); context.lineTo(-1.45 * sizePx, 1.55 * sizePx); context.lineTo(-1.05 * sizePx, 1.68 * sizePx); context.lineTo(-0.02 * sizePx, 0.6 * sizePx); context.closePath(); fillAndOutline(context, '#2f6fe0');
+      context.beginPath(); context.moveTo(-0.15 * sizePx, 0.5 * sizePx); context.lineTo(-1.1 * sizePx, 1.85 * sizePx); context.lineTo(-0.78 * sizePx, 1.9 * sizePx); context.lineTo(0.1 * sizePx, 0.62 * sizePx); context.closePath(); fillAndOutline(context, '#ffd23f');
+      if (!isFlying) {
+        context.strokeStyle = OUTLINE_COLOR; context.lineWidth = sizePx * 0.12;
+        context.beginPath(); context.moveTo(-0.12 * sizePx, 0.7 * sizePx); context.lineTo(-0.16 * sizePx, 1.05 * sizePx); context.moveTo(0.16 * sizePx, 0.7 * sizePx); context.lineTo(0.16 * sizePx, 1.05 * sizePx); context.stroke();
       }
-      ell(c, 0, 0, 0.5 * s, 0.8 * s, -0.25); fs(c, '#ec3b2f');
-      c.save(); c.translate(-0.05 * s, -0.3 * s);
-      c.rotate(flying ? Math.sin(this.flap) * 0.95 - 0.35 : 0.35);
-      ell(c, -0.5 * s, 0.1 * s, 0.78 * s, 0.32 * s, 0.45); fs(c, '#2f6fe0');
-      ell(c, -0.18 * s, 0.02 * s, 0.4 * s, 0.19 * s, 0.45); fs(c, '#ffd23f', U * 0.3);
-      c.restore();
-      const hb = this.peck * 0.28 * s;
-      c.save(); c.translate(0.25 * s + hb * 0.7, -0.78 * s + hb);
-      ell(c, 0, 0, 0.42 * s, 0.4 * s); fs(c, '#ec3b2f');
-      ell(c, 0.15 * s, 0.02 * s, 0.2 * s, 0.24 * s); c.fillStyle = '#ffffff'; c.fill();
-      circ(c, 0.18 * s, -0.03 * s, 0.075 * s); c.fillStyle = OUT; c.fill();
-      c.beginPath(); c.moveTo(0.3 * s, -0.16 * s); c.quadraticCurveTo(0.88 * s, -0.22 * s, 0.62 * s, 0.32 * s); c.lineTo(0.36 * s, 0.12 * s); c.closePath(); fs(c, '#3b3a4a');
-      c.restore();
-      c.restore();
+      traceEllipse(context, 0, 0, 0.5 * sizePx, 0.8 * sizePx, -0.25); fillAndOutline(context, '#ec3b2f');
+      context.save(); context.translate(-0.05 * sizePx, -0.3 * sizePx);
+      context.rotate(isFlying ? Math.sin(this.flapPhase) * 0.95 - 0.35 : 0.35);
+      traceEllipse(context, -0.5 * sizePx, 0.1 * sizePx, 0.78 * sizePx, 0.32 * sizePx, 0.45); fillAndOutline(context, '#2f6fe0');
+      traceEllipse(context, -0.18 * sizePx, 0.02 * sizePx, 0.4 * sizePx, 0.19 * sizePx, 0.45); fillAndOutline(context, '#ffd23f', unitPx * 0.3);
+      context.restore();
+      const headDipPx = this.peckDepth * 0.28 * sizePx;
+      context.save(); context.translate(0.25 * sizePx + headDipPx * 0.7, -0.78 * sizePx + headDipPx);
+      traceEllipse(context, 0, 0, 0.42 * sizePx, 0.4 * sizePx); fillAndOutline(context, '#ec3b2f');
+      traceEllipse(context, 0.15 * sizePx, 0.02 * sizePx, 0.2 * sizePx, 0.24 * sizePx); context.fillStyle = '#ffffff'; context.fill();
+      traceCircle(context, 0.18 * sizePx, -0.03 * sizePx, 0.075 * sizePx); context.fillStyle = OUTLINE_COLOR; context.fill();
+      context.beginPath(); context.moveTo(0.3 * sizePx, -0.16 * sizePx); context.quadraticCurveTo(0.88 * sizePx, -0.22 * sizePx, 0.62 * sizePx, 0.32 * sizePx); context.lineTo(0.36 * sizePx, 0.12 * sizePx); context.closePath(); fillAndOutline(context, '#3b3a4a');
+      context.restore();
+      context.restore();
     }
   }
-  Parrot.needs = 1;
+  Parrot.needsLetter = true;
 
+  const MONKEY_DESCENT_SECONDS = 1.5;
   class Monkey {
-    constructor(L) {
-      this.L = L; L.target = true;
-      this.s = U * 5.5;
-      this.ax = L.ax; this.ay = -this.s * 0.5; this.len = 0; this.th = 0; this.amp = 0;
-      this.state = 'down'; this.t = 0; this.holding = false; this.wave = 0;
+    constructor(letter) {
+      this.letter = letter; letter.isTargeted = true;
+      this.sizePx = unitPx * 5.5;
+      this.pivotX = letter.anchorX; this.pivotY = -this.sizePx * 0.5; this.vineLength = 0; this.swingAngleRadians = 0; this.swingAmplitudeRadians = 0;
+      this.state = 'down'; this.secondsInState = 0; this.isHolding = false; this.wavePhase = 0;
     }
-    hand() { return { x: this.ax + this.len * Math.sin(this.th), y: this.ay + this.len * Math.cos(this.th) }; }
-    feet() { const h = this.hand(), f = 2.15 * this.s; return { x: h.x + f * Math.sin(this.th), y: h.y + f * Math.cos(this.th) }; }
-    update(dt) {
-      this.t += dt; this.wave += dt * 8;
-      const s = this.s;
+    handPoint() { return { x: this.pivotX + this.vineLength * Math.sin(this.swingAngleRadians), y: this.pivotY + this.vineLength * Math.cos(this.swingAngleRadians) }; }
+    feetPoint() { const hand = this.handPoint(), handToFeet = 2.15 * this.sizePx; return { x: hand.x + handToFeet * Math.sin(this.swingAngleRadians), y: hand.y + handToFeet * Math.cos(this.swingAngleRadians) }; }
+    update(deltaSeconds) {
+      this.secondsInState += deltaSeconds; this.wavePhase += deltaSeconds * 8;
+      const sizePx = this.sizePx;
       if (this.state === 'down') {
-        const top = this.L.top();
-        this.ax = lerp(this.ax, top.x, Math.min(1, dt * 6));
-        const target = top.y - this.ay - 2.15 * s;
-        this.len = lerp(0, target, smooth(this.t / 1.5));
-        this.th = Math.sin(this.t * 3) * 0.05 * (1 - this.t / 1.5);
-        if (this.t >= 1.5) {
-          this.th = 0; this.state = 'swing'; this.t = 0;
-          this.L.holder = this; this.holding = true;
-          bubble('Uh uh!', top.x + s * 1.8, top.y - s * 2);
+        const letterTop = this.letter.topPoint();
+        this.pivotX = lerp(this.pivotX, letterTop.x, Math.min(1, deltaSeconds * 6));
+        const targetLength = letterTop.y - this.pivotY - 2.15 * sizePx;
+        this.vineLength = lerp(0, targetLength, smoothstep(this.secondsInState / MONKEY_DESCENT_SECONDS));
+        this.swingAngleRadians = Math.sin(this.secondsInState * 3) * 0.05 * (1 - this.secondsInState / MONKEY_DESCENT_SECONDS);
+        if (this.secondsInState >= MONKEY_DESCENT_SECONDS) {
+          this.swingAngleRadians = 0; this.state = 'swing'; this.secondsInState = 0;
+          this.letter.holder = this; this.isHolding = true;
+          showBubble('Uh uh!', letterTop.x + sizePx * 1.8, letterTop.y - sizePx * 2);
         }
       } else if (this.state === 'swing') {
-        this.amp = Math.min(0.55, this.t * 0.35);
-        this.th = this.amp * Math.sin(this.t * 2.6);
-        this.carry();
-        if (this.t > 3.6 && Math.abs(Math.cos(this.t * 2.6)) < 0.3) this.drop('Wiii!');
+        this.swingAmplitudeRadians = Math.min(0.55, this.secondsInState * 0.35);
+        this.swingAngleRadians = this.swingAmplitudeRadians * Math.sin(this.secondsInState * 2.6);
+        this.carryLetter();
+        if (this.secondsInState > 3.6 && Math.abs(Math.cos(this.secondsInState * 2.6)) < 0.3) this.dropLetter('Wiii!');
       } else {
-        this.th *= 1 - Math.min(1, dt * 2);
-        this.len -= dt * H * 0.7;
-        if (this.len <= -2.6 * s) return false;
+        this.swingAngleRadians *= 1 - Math.min(1, deltaSeconds * 2);
+        this.vineLength -= deltaSeconds * sceneHeightPx * 0.7;
+        if (this.vineLength <= -2.6 * sizePx) return false;
       }
       return true;
     }
-    carry() {
-      const f = this.feet(), L = this.L;
-      L.dx = f.x + Math.sin(this.th) * L.h - L.ax;
-      L.dy = f.y + Math.cos(this.th) * L.h - L.ay;
-      L.rot = -this.th;
+    carryLetter() {
+      const feet = this.feetPoint(), letter = this.letter;
+      letter.offsetX = feet.x + Math.sin(this.swingAngleRadians) * letter.glyphHeight - letter.anchorX;
+      letter.offsetY = feet.y + Math.cos(this.swingAngleRadians) * letter.glyphHeight - letter.anchorY;
+      letter.rotationRadians = -this.swingAngleRadians;
     }
-    drop(text) {
+    dropLetter(text) {
       if (this.state === 'up') return;
-      if (this.holding) { this.L.holder = null; this.holding = false; this.L.vr = -this.th * 3; }
-      this.L.target = false; this.state = 'up'; this.t = 0;
-      const h = this.hand();
-      bubble(text, h.x + this.s * 1.5, h.y + this.s);
+      if (this.isHolding) { this.letter.holder = null; this.isHolding = false; this.letter.spinRadiansPerSecond = -this.swingAngleRadians * 3; }
+      this.letter.isTargeted = false; this.state = 'up'; this.secondsInState = 0;
+      const hand = this.handPoint();
+      showBubble(text, hand.x + this.sizePx * 1.5, hand.y + this.sizePx);
     }
-    poke() { this.drop('Ah ah!'); }
-    flee() { this.drop('Aiuto!'); }
-    cleanup() { if (this.L.holder === this) this.L.holder = null; this.L.target = false; }
-    hit(x, y) { const h = this.hand(); return Math.hypot(x - h.x, y - (h.y + this.s * 1.2)) < this.s * 1.5; }
-    draw(c) {
-      const s = this.s, h = this.hand();
-      const sway = Math.sin(T * 1.3) * U;
-      c.lineCap = 'round';
-      c.beginPath(); c.moveTo(this.ax + sway, -10); c.quadraticCurveTo(this.ax - sway, h.y * 0.5, h.x, h.y);
-      c.strokeStyle = OUT; c.lineWidth = U * 1.2; c.stroke();
-      c.strokeStyle = '#3f8f3a'; c.lineWidth = U * 0.7; c.stroke();
-      for (let k = 1; k < 6; k++) {
-        const [lx, ly] = quad(this.ax + sway, -10, this.ax - sway, h.y * 0.5, h.x, h.y, k / 6);
-        ell(c, lx + (k % 2 ? U * 1.4 : -U * 1.4), ly, U * 1.5, U * 0.6, k % 2 ? 0.5 : -0.5); fs(c, '#55c24a', U * 0.25);
+    onPoked() { this.dropLetter('Ah ah!'); }
+    flee() { this.dropLetter('Aiuto!'); }
+    cleanUp() { if (this.letter.holder === this) this.letter.holder = null; this.letter.isTargeted = false; }
+    isHitAt(x, y) { const hand = this.handPoint(); return Math.hypot(x - hand.x, y - (hand.y + this.sizePx * 1.2)) < this.sizePx * 1.5; }
+    draw(context) {
+      const sizePx = this.sizePx, hand = this.handPoint();
+      const swayPx = Math.sin(elapsedSeconds * 1.3) * unitPx;
+      context.lineCap = 'round';
+      context.beginPath(); context.moveTo(this.pivotX + swayPx, -10); context.quadraticCurveTo(this.pivotX - swayPx, hand.y * 0.5, hand.x, hand.y);
+      context.strokeStyle = OUTLINE_COLOR; context.lineWidth = unitPx * 1.2; context.stroke();
+      context.strokeStyle = '#3f8f3a'; context.lineWidth = unitPx * 0.7; context.stroke();
+      for (let leafIndex = 1; leafIndex < 6; leafIndex++) {
+        const [leafX, leafY] = pointOnQuadraticCurve(this.pivotX + swayPx, -10, this.pivotX - swayPx, hand.y * 0.5, hand.x, hand.y, leafIndex / 6);
+        traceEllipse(context, leafX + (leafIndex % 2 ? unitPx * 1.4 : -unitPx * 1.4), leafY, unitPx * 1.5, unitPx * 0.6, leafIndex % 2 ? 0.5 : -0.5); fillAndOutline(context, '#55c24a', unitPx * 0.25);
       }
-      c.save(); c.translate(h.x, h.y); c.rotate(-this.th);
-      const brown = '#9b5b2e', face = '#f1c89a';
-      thick(c, [[0, 0], [0.05 * s, 0.75 * s]], 0.26 * s, brown);
-      c.beginPath(); c.moveTo(-0.3 * s, 1.8 * s); c.bezierCurveTo(-1.3 * s, 1.9 * s, -1.2 * s, 0.9 * s, -0.75 * s, 1.0 * s);
-      c.strokeStyle = OUT; c.lineWidth = 0.32 * s; c.stroke(); c.strokeStyle = brown; c.lineWidth = 0.18 * s; c.stroke();
-      thick(c, [[-0.25 * s, 1.75 * s], [-0.25 * s, 2.1 * s]], 0.24 * s, brown);
-      thick(c, [[0.25 * s, 1.75 * s], [0.25 * s, 2.1 * s]], 0.24 * s, brown);
-      ell(c, 0, 1.35 * s, 0.52 * s, 0.7 * s); fs(c, brown);
-      ell(c, 0.06 * s, 1.45 * s, 0.32 * s, 0.45 * s); c.fillStyle = face; c.fill();
-      thick(c, [[0.35 * s, 1.0 * s], [0.85 * s, 0.75 * s + Math.sin(this.wave) * 0.22 * s]], 0.22 * s, brown);
-      circ(c, -0.08 * s, 0.5 * s, 0.17 * s); fs(c, face);
-      circ(c, 0.8 * s, 0.5 * s, 0.17 * s); fs(c, face);
-      circ(c, 0.36 * s, 0.55 * s, 0.45 * s); fs(c, brown);
-      ell(c, 0.42 * s, 0.64 * s, 0.32 * s, 0.28 * s); c.fillStyle = face; c.fill();
-      circ(c, 0.3 * s, 0.53 * s, 0.06 * s); c.fillStyle = OUT; c.fill();
-      circ(c, 0.54 * s, 0.53 * s, 0.06 * s); c.fill();
-      c.beginPath(); c.arc(0.42 * s, 0.7 * s, 0.14 * s, 0.15 * Math.PI, 0.85 * Math.PI);
-      c.strokeStyle = OUT; c.lineWidth = U * 0.35; c.stroke();
-      c.restore();
+      context.save(); context.translate(hand.x, hand.y); context.rotate(-this.swingAngleRadians);
+      const furColor = '#9b5b2e', skinColor = '#f1c89a';
+      strokeOutlinedLine(context, [[0, 0], [0.05 * sizePx, 0.75 * sizePx]], 0.26 * sizePx, furColor);
+      context.beginPath(); context.moveTo(-0.3 * sizePx, 1.8 * sizePx); context.bezierCurveTo(-1.3 * sizePx, 1.9 * sizePx, -1.2 * sizePx, 0.9 * sizePx, -0.75 * sizePx, 1.0 * sizePx);
+      context.strokeStyle = OUTLINE_COLOR; context.lineWidth = 0.32 * sizePx; context.stroke(); context.strokeStyle = furColor; context.lineWidth = 0.18 * sizePx; context.stroke();
+      strokeOutlinedLine(context, [[-0.25 * sizePx, 1.75 * sizePx], [-0.25 * sizePx, 2.1 * sizePx]], 0.24 * sizePx, furColor);
+      strokeOutlinedLine(context, [[0.25 * sizePx, 1.75 * sizePx], [0.25 * sizePx, 2.1 * sizePx]], 0.24 * sizePx, furColor);
+      traceEllipse(context, 0, 1.35 * sizePx, 0.52 * sizePx, 0.7 * sizePx); fillAndOutline(context, furColor);
+      traceEllipse(context, 0.06 * sizePx, 1.45 * sizePx, 0.32 * sizePx, 0.45 * sizePx); context.fillStyle = skinColor; context.fill();
+      strokeOutlinedLine(context, [[0.35 * sizePx, 1.0 * sizePx], [0.85 * sizePx, 0.75 * sizePx + Math.sin(this.wavePhase) * 0.22 * sizePx]], 0.22 * sizePx, furColor);
+      traceCircle(context, -0.08 * sizePx, 0.5 * sizePx, 0.17 * sizePx); fillAndOutline(context, skinColor);
+      traceCircle(context, 0.8 * sizePx, 0.5 * sizePx, 0.17 * sizePx); fillAndOutline(context, skinColor);
+      traceCircle(context, 0.36 * sizePx, 0.55 * sizePx, 0.45 * sizePx); fillAndOutline(context, furColor);
+      traceEllipse(context, 0.42 * sizePx, 0.64 * sizePx, 0.32 * sizePx, 0.28 * sizePx); context.fillStyle = skinColor; context.fill();
+      traceCircle(context, 0.3 * sizePx, 0.53 * sizePx, 0.06 * sizePx); context.fillStyle = OUTLINE_COLOR; context.fill();
+      traceCircle(context, 0.54 * sizePx, 0.53 * sizePx, 0.06 * sizePx); context.fill();
+      context.beginPath(); context.arc(0.42 * sizePx, 0.7 * sizePx, 0.14 * sizePx, 0.15 * Math.PI, 0.85 * Math.PI);
+      context.strokeStyle = OUTLINE_COLOR; context.lineWidth = unitPx * 0.35; context.stroke();
+      context.restore();
     }
   }
-  Monkey.needs = 1;
+  Monkey.needsLetter = true;
 
   class Frog {
     constructor() {
-      this.s = U * 4;
-      this.dir = Math.random() < 0.5 ? 1 : -1;
-      this.x = this.dir > 0 ? -this.s * 2 : W + this.s * 2; this.y = GY;
-      this.plan = letters.slice().sort((a, b) => this.dir * (a.ax - b.ax)).map((L) => ({ L })).concat([{ exit: true }]);
-      this.i = 0; this.state = 'hop'; this.t = 0; this.from = { x: this.x, y: this.y }; this.air = true;
-      this.tongue = 0; this.fly = null; this.tongueTo = null;
+      this.sizePx = unitPx * 4;
+      this.direction = Math.random() < 0.5 ? 1 : -1;
+      this.x = this.direction > 0 ? -this.sizePx * 2 : sceneWidthPx + this.sizePx * 2; this.y = groundY;
+      this.hopPlan = letters.slice().sort((first, second) => this.direction * (first.anchorX - second.anchorX)).map((letter) => ({ letter })).concat([{ isExit: true }]);
+      this.stepIndex = 0; this.state = 'hop'; this.secondsInState = 0; this.hopStart = { x: this.x, y: this.y }; this.isAirborne = true;
+      this.tongueExtension = 0; this.fly = null; this.tongueTarget = null;
     }
-    targetPos(step) {
-      if (step.exit) return { x: this.dir > 0 ? W + this.s * 3 : -this.s * 3, y: GY };
-      return step.L.top();
+    targetPoint(step) {
+      if (step.isExit) return { x: this.direction > 0 ? sceneWidthPx + this.sizePx * 3 : -this.sizePx * 3, y: groundY };
+      return step.letter.topPoint();
     }
-    update(dt) {
-      this.t += dt;
-      const step = this.plan[this.i];
+    update(deltaSeconds) {
+      this.secondsInState += deltaSeconds;
+      const step = this.hopPlan[this.stepIndex];
       if (this.state === 'hop') {
-        const dur = step.exit ? 0.9 : 0.75, k = clamp(this.t / dur, 0, 1), to = this.targetPos(step);
-        const hgt = Math.max(this.s * 4, Math.abs(to.x - this.from.x) * 0.35);
-        this.x = lerp(this.from.x, to.x, k);
-        this.y = lerp(this.from.y, to.y, k) - Math.sin(k * Math.PI) * hgt;
-        this.air = k < 1;
-        if (k >= 1) {
-          if (step.exit) return false;
-          this.state = 'sit'; this.t = 0;
-          step.L.sq = 0.8; step.L.sqv = 0;
-          bubble('Cra!', this.x, this.y - this.s * 2.6);
-          this.fly = { a: rand(0, TAU), x: this.x, y: this.y };
+        const hopSeconds = step.isExit ? 0.9 : 0.75, progress = clamp(this.secondsInState / hopSeconds, 0, 1), target = this.targetPoint(step);
+        const hopHeight = Math.max(this.sizePx * 4, Math.abs(target.x - this.hopStart.x) * 0.35);
+        this.x = lerp(this.hopStart.x, target.x, progress);
+        this.y = lerp(this.hopStart.y, target.y, progress) - Math.sin(progress * Math.PI) * hopHeight;
+        this.isAirborne = progress < 1;
+        if (progress >= 1) {
+          if (step.isExit) return false;
+          this.state = 'sit'; this.secondsInState = 0;
+          step.letter.squash = 0.8; step.letter.squashVelocity = 0;
+          showBubble('Cra!', this.x, this.y - this.sizePx * 2.6);
+          this.fly = { angleRadians: randomBetween(0, TAU), x: this.x, y: this.y };
         }
       } else {
-        const p = step.L.top(); this.x = p.x; this.y = p.y;
+        const top = step.letter.topPoint(); this.x = top.x; this.y = top.y;
         if (this.fly) {
-          this.fly.a += dt * 5;
-          this.fly.x = this.x + Math.cos(this.fly.a) * this.s * 2.6;
-          this.fly.y = this.y - this.s * 3 + Math.sin(this.fly.a * 1.7) * this.s * 0.8;
+          this.fly.angleRadians += deltaSeconds * 5;
+          this.fly.x = this.x + Math.cos(this.fly.angleRadians) * this.sizePx * 2.6;
+          this.fly.y = this.y - this.sizePx * 3 + Math.sin(this.fly.angleRadians * 1.7) * this.sizePx * 0.8;
         }
-        if (this.t > 0.7 && !this.tongueTo && this.fly) this.tongueTo = { x: this.fly.x - this.x, y: this.fly.y - this.y };
-        this.tongue = this.t > 0.7 && this.t < 1.05 ? Math.sin(((this.t - 0.7) / 0.35) * Math.PI) : 0;
-        if (this.fly && this.t >= 0.875) { this.fly = null; bubble('Gnam!', this.x, this.y - this.s * 3.2, { size: U * 2.6 }); }
-        if (this.t > 1.7) { this.state = 'hop'; this.t = 0; this.from = { x: this.x, y: this.y }; this.i++; this.tongueTo = null; }
+        if (this.secondsInState > 0.7 && !this.tongueTarget && this.fly) this.tongueTarget = { x: this.fly.x - this.x, y: this.fly.y - this.y };
+        this.tongueExtension = this.secondsInState > 0.7 && this.secondsInState < 1.05 ? Math.sin(((this.secondsInState - 0.7) / 0.35) * Math.PI) : 0;
+        if (this.fly && this.secondsInState >= 0.875) { this.fly = null; showBubble('Gnam!', this.x, this.y - this.sizePx * 3.2, { fontSizePx: unitPx * 2.6 }); }
+        if (this.secondsInState > 1.7) { this.state = 'hop'; this.secondsInState = 0; this.hopStart = { x: this.x, y: this.y }; this.stepIndex++; this.tongueTarget = null; }
       }
       return true;
     }
-    poke() {
+    onPoked() {
       if (this.state !== 'sit') return;
-      bubble('Cra cra!', this.x, this.y - this.s * 2.6);
-      this.state = 'hop'; this.t = 0; this.from = { x: this.x, y: this.y };
+      showBubble('Cra cra!', this.x, this.y - this.sizePx * 2.6);
+      this.state = 'hop'; this.secondsInState = 0; this.hopStart = { x: this.x, y: this.y };
     }
-    flee() { this.i = this.plan.length - 1; this.state = 'hop'; this.t = 0; this.from = { x: this.x, y: this.y }; this.fly = null; }
-    hit(x, y) { return Math.hypot(x - this.x, y - (this.y - this.s * 0.8)) < this.s * 1.4; }
-    draw(c) {
-      const s = this.s, green = '#46c44f';
-      c.save(); c.translate(this.x, this.y);
-      if (this.state === 'hop' && this.air) {
-        thick(c, [[-0.4 * s, -0.5 * s], [-0.75 * s, 0.35 * s]], 0.28 * s, green);
-        thick(c, [[0.4 * s, -0.5 * s], [0.75 * s, 0.35 * s]], 0.28 * s, green);
+    flee() { this.stepIndex = this.hopPlan.length - 1; this.state = 'hop'; this.secondsInState = 0; this.hopStart = { x: this.x, y: this.y }; this.fly = null; }
+    isHitAt(x, y) { return Math.hypot(x - this.x, y - (this.y - this.sizePx * 0.8)) < this.sizePx * 1.4; }
+    draw(context) {
+      const sizePx = this.sizePx, green = '#46c44f';
+      context.save(); context.translate(this.x, this.y);
+      if (this.state === 'hop' && this.isAirborne) {
+        strokeOutlinedLine(context, [[-0.4 * sizePx, -0.5 * sizePx], [-0.75 * sizePx, 0.35 * sizePx]], 0.28 * sizePx, green);
+        strokeOutlinedLine(context, [[0.4 * sizePx, -0.5 * sizePx], [0.75 * sizePx, 0.35 * sizePx]], 0.28 * sizePx, green);
       } else {
-        ell(c, -0.62 * s, -0.3 * s, 0.45 * s, 0.32 * s); fs(c, green);
-        ell(c, 0.62 * s, -0.3 * s, 0.45 * s, 0.32 * s); fs(c, green);
+        traceEllipse(context, -0.62 * sizePx, -0.3 * sizePx, 0.45 * sizePx, 0.32 * sizePx); fillAndOutline(context, green);
+        traceEllipse(context, 0.62 * sizePx, -0.3 * sizePx, 0.45 * sizePx, 0.32 * sizePx); fillAndOutline(context, green);
       }
-      ell(c, 0, -0.75 * s, 0.75 * s, 0.6 * s); fs(c, green);
-      ell(c, 0, -0.55 * s, 0.45 * s, 0.32 * s); c.fillStyle = '#c9f27d'; c.fill();
-      ell(c, -0.32 * s, -0.06 * s, 0.18 * s, 0.1 * s); fs(c, green);
-      ell(c, 0.32 * s, -0.06 * s, 0.18 * s, 0.1 * s); fs(c, green);
+      traceEllipse(context, 0, -0.75 * sizePx, 0.75 * sizePx, 0.6 * sizePx); fillAndOutline(context, green);
+      traceEllipse(context, 0, -0.55 * sizePx, 0.45 * sizePx, 0.32 * sizePx); context.fillStyle = '#c9f27d'; context.fill();
+      traceEllipse(context, -0.32 * sizePx, -0.06 * sizePx, 0.18 * sizePx, 0.1 * sizePx); fillAndOutline(context, green);
+      traceEllipse(context, 0.32 * sizePx, -0.06 * sizePx, 0.18 * sizePx, 0.1 * sizePx); fillAndOutline(context, green);
       for (const side of [-1, 1]) {
-        circ(c, side * 0.38 * s, -1.3 * s, 0.28 * s); fs(c, green);
-        circ(c, side * 0.38 * s, -1.3 * s, 0.18 * s); c.fillStyle = '#ffffff'; c.fill();
-        circ(c, side * 0.38 * s + (this.fly ? Math.cos(this.fly.a) * 0.06 * s : 0), -1.3 * s, 0.09 * s); c.fillStyle = OUT; c.fill();
+        traceCircle(context, side * 0.38 * sizePx, -1.3 * sizePx, 0.28 * sizePx); fillAndOutline(context, green);
+        traceCircle(context, side * 0.38 * sizePx, -1.3 * sizePx, 0.18 * sizePx); context.fillStyle = '#ffffff'; context.fill();
+        traceCircle(context, side * 0.38 * sizePx + (this.fly ? Math.cos(this.fly.angleRadians) * 0.06 * sizePx : 0), -1.3 * sizePx, 0.09 * sizePx); context.fillStyle = OUTLINE_COLOR; context.fill();
       }
-      c.beginPath(); c.arc(0, -0.95 * s, 0.38 * s, 0.15 * Math.PI, 0.85 * Math.PI);
-      c.strokeStyle = OUT; c.lineWidth = U * 0.35; c.stroke();
-      if (this.tongue > 0 && this.tongueTo) {
-        const ex = this.tongueTo.x * this.tongue, ey = -0.85 * s + (this.tongueTo.y + 0.85 * s) * this.tongue;
-        c.strokeStyle = '#ff6f91'; c.lineWidth = 0.13 * s;
-        c.beginPath(); c.moveTo(0, -0.85 * s); c.lineTo(ex, ey); c.stroke();
-        circ(c, ex, ey, 0.13 * s); c.fillStyle = '#ff6f91'; c.fill();
+      context.beginPath(); context.arc(0, -0.95 * sizePx, 0.38 * sizePx, 0.15 * Math.PI, 0.85 * Math.PI);
+      context.strokeStyle = OUTLINE_COLOR; context.lineWidth = unitPx * 0.35; context.stroke();
+      if (this.tongueExtension > 0 && this.tongueTarget) {
+        const tongueTipX = this.tongueTarget.x * this.tongueExtension, tongueTipY = -0.85 * sizePx + (this.tongueTarget.y + 0.85 * sizePx) * this.tongueExtension;
+        context.strokeStyle = '#ff6f91'; context.lineWidth = 0.13 * sizePx;
+        context.beginPath(); context.moveTo(0, -0.85 * sizePx); context.lineTo(tongueTipX, tongueTipY); context.stroke();
+        traceCircle(context, tongueTipX, tongueTipY, 0.13 * sizePx); context.fillStyle = '#ff6f91'; context.fill();
       }
-      c.restore();
+      context.restore();
       if (this.fly) {
-        const f = this.fly, fl = Math.abs(Math.sin(T * 40));
-        ell(c, f.x - U * 0.5, f.y - U * 0.6, U * 0.7, U * 0.4 * fl); c.fillStyle = 'rgba(255,255,255,0.85)'; c.fill();
-        ell(c, f.x + U * 0.5, f.y - U * 0.6, U * 0.7, U * 0.4 * fl); c.fill();
-        circ(c, f.x, f.y, U * 0.55); c.fillStyle = OUT; c.fill();
+        const fly = this.fly, wingOpening = Math.abs(Math.sin(elapsedSeconds * 40));
+        traceEllipse(context, fly.x - unitPx * 0.5, fly.y - unitPx * 0.6, unitPx * 0.7, unitPx * 0.4 * wingOpening); context.fillStyle = 'rgba(255,255,255,0.85)'; context.fill();
+        traceEllipse(context, fly.x + unitPx * 0.5, fly.y - unitPx * 0.6, unitPx * 0.7, unitPx * 0.4 * wingOpening); context.fill();
+        traceCircle(context, fly.x, fly.y, unitPx * 0.55); context.fillStyle = OUTLINE_COLOR; context.fill();
       }
     }
   }
-  Frog.needs = 0;
+  Frog.needsLetter = false;
 
   class Snake {
     constructor() {
-      this.dir = Math.random() < 0.5 ? 1 : -1;
-      this.s = U * 1.5; this.n = 34; this.sp = this.s * 1.1;
-      this.head = this.dir > 0 ? -this.s * 3 : W + this.s * 3;
-      this.speed = U * 24; this.t = 0; this.hissed = new Set();
+      this.direction = Math.random() < 0.5 ? 1 : -1;
+      this.sizePx = unitPx * 1.5; this.segmentCount = 34; this.segmentSpacingPx = this.sizePx * 1.1;
+      this.headX = this.direction > 0 ? -this.sizePx * 3 : sceneWidthPx + this.sizePx * 3;
+      this.speedPxPerSecond = unitPx * 24; this.ageSeconds = 0; this.hissedLetters = new Set();
     }
-    surface(x) {
-      let y = GY;
-      for (const L of letters) {
-        const lx = L.ax + L.dx, top = L.top().y, half = L.w * 0.42, ramp = this.s * 2.5;
-        const f = smooth((x - (lx - half) + ramp) / ramp) * smooth((lx + half + ramp - x) / ramp);
-        y = Math.min(y, lerp(GY, top, f));
+    surfaceY(x) {
+      let y = groundY;
+      for (const letter of letters) {
+        const letterX = letter.anchorX + letter.offsetX, topY = letter.topPoint().y, halfWidth = letter.glyphWidth * 0.42, rampWidth = this.sizePx * 2.5;
+        const onLetter = smoothstep((x - (letterX - halfWidth) + rampWidth) / rampWidth) * smoothstep((letterX + halfWidth + rampWidth - x) / rampWidth);
+        y = Math.min(y, lerp(groundY, topY, onLetter));
       }
-      return y - this.s * 0.8;
+      return y - this.sizePx * 0.8;
     }
-    points() {
-      const out = [];
-      for (let i = 0; i <= this.n; i++) {
-        const x = this.head - this.dir * i * this.sp;
-        out.push([x, this.surface(x) + Math.sin(this.t * 6 + i * 0.5) * this.s * 0.35]);
+    bodyPoints() {
+      const points = [];
+      for (let i = 0; i <= this.segmentCount; i++) {
+        const x = this.headX - this.direction * i * this.segmentSpacingPx;
+        points.push([x, this.surfaceY(x) + Math.sin(this.ageSeconds * 6 + i * 0.5) * this.sizePx * 0.35]);
       }
-      return out;
+      return points;
     }
-    update(dt) {
-      this.t += dt;
-      this.head += this.dir * this.speed * dt;
-      for (const L of letters) {
-        if (!this.hissed.has(L) && Math.abs(this.head - (L.ax + L.dx)) < L.w * 0.3) {
-          this.hissed.add(L);
-          L.sq = 0.86; L.shake = 0.6;
-          const t = L.top();
-          bubble('Sssss', t.x, t.y - this.s * 4);
+    update(deltaSeconds) {
+      this.ageSeconds += deltaSeconds;
+      this.headX += this.direction * this.speedPxPerSecond * deltaSeconds;
+      for (const letter of letters) {
+        if (!this.hissedLetters.has(letter) && Math.abs(this.headX - (letter.anchorX + letter.offsetX)) < letter.glyphWidth * 0.3) {
+          this.hissedLetters.add(letter);
+          letter.squash = 0.86; letter.jitter = 0.6;
+          const top = letter.topPoint();
+          showBubble('Sssss', top.x, top.y - this.sizePx * 4);
         }
       }
-      const tail = this.head - this.dir * this.n * this.sp;
-      return !(this.dir > 0 ? tail > W + this.s * 4 : tail < -this.s * 4);
+      const tailX = this.headX - this.direction * this.segmentCount * this.segmentSpacingPx;
+      return !(this.direction > 0 ? tailX > sceneWidthPx + this.sizePx * 4 : tailX < -this.sizePx * 4);
     }
-    poke() { this.speed *= 2.2; bubble('SSSS!', this.head, this.surface(this.head) - this.s * 4); }
-    flee() { this.speed = Math.max(this.speed, U * 70); }
-    hit(x, y) { return this.points().slice(0, 8).some(([px, py]) => Math.hypot(x - px, y - py) < this.s * 2.5); }
-    draw(c) {
-      const P = this.points(), s = this.s;
-      c.lineCap = 'round'; c.lineJoin = 'round';
-      c.beginPath(); P.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-      c.strokeStyle = OUT; c.lineWidth = s * 2.1; c.stroke();
-      c.strokeStyle = '#9bd13a'; c.lineWidth = s * 1.6; c.stroke();
-      for (let i = 3; i < P.length - 2; i += 3) { circ(c, P[i][0], P[i][1], s * 0.45); c.fillStyle = '#4f8f1e'; c.fill(); }
-      const [hx, hy] = P[0], [nx, ny] = P[1];
-      const a = Math.atan2(hy - ny, hx - nx);
-      c.save(); c.translate(hx, hy); c.rotate(a);
-      if (Math.sin(this.t * 5) > 0.5) {
-        c.strokeStyle = '#e8304f'; c.lineWidth = s * 0.22;
-        c.beginPath(); c.moveTo(s * 1.1, 0); c.lineTo(s * 2.1, 0); c.lineTo(s * 2.5, -s * 0.35); c.moveTo(s * 2.1, 0); c.lineTo(s * 2.5, s * 0.35); c.stroke();
+    onPoked() { this.speedPxPerSecond *= 2.2; showBubble('SSSS!', this.headX, this.surfaceY(this.headX) - this.sizePx * 4); }
+    flee() { this.speedPxPerSecond = Math.max(this.speedPxPerSecond, unitPx * 70); }
+    isHitAt(x, y) { return this.bodyPoints().slice(0, 8).some(([pointX, pointY]) => Math.hypot(x - pointX, y - pointY) < this.sizePx * 2.5); }
+    draw(context) {
+      const points = this.bodyPoints(), sizePx = this.sizePx;
+      context.lineCap = 'round'; context.lineJoin = 'round';
+      context.beginPath(); points.forEach(([x, y], i) => (i ? context.lineTo(x, y) : context.moveTo(x, y)));
+      context.strokeStyle = OUTLINE_COLOR; context.lineWidth = sizePx * 2.1; context.stroke();
+      context.strokeStyle = '#9bd13a'; context.lineWidth = sizePx * 1.6; context.stroke();
+      for (let i = 3; i < points.length - 2; i += 3) { traceCircle(context, points[i][0], points[i][1], sizePx * 0.45); context.fillStyle = '#4f8f1e'; context.fill(); }
+      const [headX, headY] = points[0], [neckX, neckY] = points[1];
+      const headAngleRadians = Math.atan2(headY - neckY, headX - neckX);
+      context.save(); context.translate(headX, headY); context.rotate(headAngleRadians);
+      if (Math.sin(this.ageSeconds * 5) > 0.5) {
+        context.strokeStyle = '#e8304f'; context.lineWidth = sizePx * 0.22;
+        context.beginPath(); context.moveTo(sizePx * 1.1, 0); context.lineTo(sizePx * 2.1, 0); context.lineTo(sizePx * 2.5, -sizePx * 0.35); context.moveTo(sizePx * 2.1, 0); context.lineTo(sizePx * 2.5, sizePx * 0.35); context.stroke();
       }
-      ell(c, s * 0.3, 0, s * 1.25, s * 0.9); fs(c, '#9bd13a');
+      traceEllipse(context, sizePx * 0.3, 0, sizePx * 1.25, sizePx * 0.9); fillAndOutline(context, '#9bd13a');
       for (const side of [-1, 1]) {
-        circ(c, s * 0.6, side * s * 0.45, s * 0.3); fs(c, '#ffffff', U * 0.25);
-        circ(c, s * 0.7, side * s * 0.45, s * 0.14); c.fillStyle = OUT; c.fill();
+        traceCircle(context, sizePx * 0.6, side * sizePx * 0.45, sizePx * 0.3); fillAndOutline(context, '#ffffff', unitPx * 0.25);
+        traceCircle(context, sizePx * 0.7, side * sizePx * 0.45, sizePx * 0.14); context.fillStyle = OUTLINE_COLOR; context.fill();
       }
-      c.restore();
+      context.restore();
     }
   }
-  Snake.needs = 0;
+  Snake.needsLetter = false;
 
+  const ELEPHANT_TRUNK_RAISE_SECONDS = 0.6;
   class Elephant {
-    constructor(L) {
-      this.L = L; L.target = true;
-      this.dir = L.ax < W / 2 ? 1 : -1;
-      this.s = U * 8.5;
-      this.x = this.dir > 0 ? -this.s * 3 : W + this.s * 3; this.y = GY;
-      this.stopX = L.ax - this.dir * (L.w * 0.5 + this.s * 2.4);
-      this.state = 'walk'; this.t = 0; this.walk = 0; this.trunk = 0; this.fountain = 0;
+    constructor(letter) {
+      this.letter = letter; letter.isTargeted = true;
+      this.direction = letter.anchorX < sceneWidthPx / 2 ? 1 : -1;
+      this.sizePx = unitPx * 8.5;
+      this.x = this.direction > 0 ? -this.sizePx * 3 : sceneWidthPx + this.sizePx * 3; this.y = groundY;
+      this.stopX = letter.anchorX - this.direction * (letter.glyphWidth * 0.5 + this.sizePx * 2.4);
+      this.state = 'walk'; this.secondsInState = 0; this.walkPhase = 0; this.trunkRaise = 0; this.fountainSeconds = 0;
     }
-    tip() {
-      const s = this.s, k = this.trunk;
-      const lx = lerp(1.55 * s, 2.4 * s, k), ly = lerp(-0.25 * s, -2.05 * s, k);
-      return { x: this.x + this.dir * lx, y: this.y + ly };
+    trunkTipPoint() {
+      const sizePx = this.sizePx, raise = this.trunkRaise;
+      const tipX = lerp(1.55 * sizePx, 2.4 * sizePx, raise), tipY = lerp(-0.25 * sizePx, -2.05 * sizePx, raise);
+      return { x: this.x + this.direction * tipX, y: this.y + tipY };
     }
-    update(dt) {
-      this.t += dt;
-      const sp = U * 20;
+    update(deltaSeconds) {
+      this.secondsInState += deltaSeconds;
+      const walkSpeedPxPerSecond = unitPx * 20;
       if (this.state === 'walk' || this.state === 'leave') {
-        this.x += this.dir * sp * dt * (this.state === 'leave' && this.hurry ? 2.5 : 1); this.walk += dt * 7;
-        this.trunk = lerp(this.trunk, 0, Math.min(1, dt * 3));
-        if (this.state === 'walk' && this.dir * (this.x - this.stopX) >= 0) { this.state = 'raise'; this.t = 0; }
-        if (this.state === 'leave' && (this.x < -this.s * 3.5 || this.x > W + this.s * 3.5)) return false;
+        this.x += this.direction * walkSpeedPxPerSecond * deltaSeconds * (this.state === 'leave' && this.isHurrying ? 2.5 : 1); this.walkPhase += deltaSeconds * 7;
+        this.trunkRaise = lerp(this.trunkRaise, 0, Math.min(1, deltaSeconds * 3));
+        if (this.state === 'walk' && this.direction * (this.x - this.stopX) >= 0) { this.state = 'raise'; this.secondsInState = 0; }
+        if (this.state === 'leave' && (this.x < -this.sizePx * 3.5 || this.x > sceneWidthPx + this.sizePx * 3.5)) return false;
       } else if (this.state === 'raise') {
-        this.trunk = smooth(this.t / 0.6);
-        if (this.t >= 0.6) { this.state = 'spray'; this.t = 0; const tp = this.tip(); bubble('Splash!', tp.x, tp.y - this.s); }
+        this.trunkRaise = smoothstep(this.secondsInState / ELEPHANT_TRUNK_RAISE_SECONDS);
+        if (this.secondsInState >= ELEPHANT_TRUNK_RAISE_SECONDS) { this.state = 'spray'; this.secondsInState = 0; const tip = this.trunkTipPoint(); showBubble('Splash!', tip.x, tip.y - this.sizePx); }
       } else if (this.state === 'spray') {
-        const tp = this.tip(), tg = this.L.center(), D = 0.45;
+        const tip = this.trunkTipPoint(), target = this.letter.centerPoint(), flightSeconds = 0.45;
         for (let i = 0; i < 3; i++) {
-          const tx = tg.x + rand(-this.L.w * 0.3, this.L.w * 0.3), ty = tg.y + rand(-this.L.h * 0.4, this.L.h * 0.3);
-          const g = G * 0.5;
-          part({ kind: 'drop', x: tp.x, y: tp.y, vx: (tx - tp.x) / D, vy: (ty - tp.y) / D - 0.5 * g * D, g, r: U * rand(0.6, 1.1), color: pick(['#5ec8ff', '#9fe2ff', '#3aa7f0']), life: 0.9 });
+          const aimX = target.x + randomBetween(-this.letter.glyphWidth * 0.3, this.letter.glyphWidth * 0.3), aimY = target.y + randomBetween(-this.letter.glyphHeight * 0.4, this.letter.glyphHeight * 0.3);
+          const gravity = gravityPxPerSecondSquared * 0.5;
+          addParticle({ kind: 'drop', x: tip.x, y: tip.y, velocityX: (aimX - tip.x) / flightSeconds, velocityY: (aimY - tip.y) / flightSeconds - 0.5 * gravity * flightSeconds, gravity, radius: unitPx * randomBetween(0.6, 1.1), color: randomItem(['#5ec8ff', '#9fe2ff', '#3aa7f0']), lifetimeSeconds: 0.9 });
         }
-        this.L.shake = 0.6; this.L.vr += (Math.random() - 0.5) * 0.6;
-        if (this.t > 1.6) { this.state = 'leave'; this.t = 0; this.dir = -this.dir; this.L.target = false; }
+        this.letter.jitter = 0.6; this.letter.spinRadiansPerSecond += (Math.random() - 0.5) * 0.6;
+        if (this.secondsInState > 1.6) { this.state = 'leave'; this.secondsInState = 0; this.direction = -this.direction; this.letter.isTargeted = false; }
       }
-      if (this.fountain > 0) {
-        this.fountain -= dt;
-        const tp = this.tip();
-        for (let i = 0; i < 3; i++) part({ kind: 'drop', x: tp.x, y: tp.y, vx: rand(-U * 15, U * 15), vy: -rand(U * 60, U * 90), g: G * 0.5, r: U * 0.9, color: '#7fd4ff', life: 1.1 });
+      if (this.fountainSeconds > 0) {
+        this.fountainSeconds -= deltaSeconds;
+        const tip = this.trunkTipPoint();
+        for (let i = 0; i < 3; i++) addParticle({ kind: 'drop', x: tip.x, y: tip.y, velocityX: randomBetween(-unitPx * 15, unitPx * 15), velocityY: -randomBetween(unitPx * 60, unitPx * 90), gravity: gravityPxPerSecondSquared * 0.5, radius: unitPx * 0.9, color: '#7fd4ff', lifetimeSeconds: 1.1 });
       }
       return true;
     }
-    poke() { this.fountain = 0.8; this.trunk = 1; bubble('Prrr!', this.x, this.y - this.s * 2.6); }
-    flee() { if (this.state !== 'leave') { this.state = 'leave'; this.dir = this.x < W / 2 ? -1 : 1; } this.hurry = true; this.L.target = false; }
-    cleanup() { this.L.target = false; }
-    hit(x, y) { return Math.hypot(x - this.x, y - (this.y - this.s * 1.1)) < this.s * 1.4; }
-    draw(c) {
-      const s = this.s, gray = '#8fa6c9', dark = '#6f86ab';
-      c.save(); c.translate(this.x, this.y); c.scale(this.dir, 1);
-      c.lineJoin = 'round';
-      const legs = [[-0.7, dark], [0.3, dark], [-0.4, gray], [0.62, gray]];
-      legs.forEach(([lx, col], i) => {
-        const sw = this.state === 'walk' || this.state === 'leave' ? Math.sin(this.walk + (i % 2) * Math.PI) * 0.16 * s : 0;
-        roundRect(c, lx * s + sw - 0.18 * s, -0.9 * s, 0.36 * s, 0.9 * s, 0.12 * s); fs(c, col);
+    onPoked() { this.fountainSeconds = 0.8; this.trunkRaise = 1; showBubble('Prrr!', this.x, this.y - this.sizePx * 2.6); }
+    flee() { if (this.state !== 'leave') { this.state = 'leave'; this.direction = this.x < sceneWidthPx / 2 ? -1 : 1; } this.isHurrying = true; this.letter.isTargeted = false; }
+    cleanUp() { this.letter.isTargeted = false; }
+    isHitAt(x, y) { return Math.hypot(x - this.x, y - (this.y - this.sizePx * 1.1)) < this.sizePx * 1.4; }
+    draw(context) {
+      const sizePx = this.sizePx, gray = '#8fa6c9', darkGray = '#6f86ab';
+      context.save(); context.translate(this.x, this.y); context.scale(this.direction, 1);
+      context.lineJoin = 'round';
+      const legs = [[-0.7, darkGray], [0.3, darkGray], [-0.4, gray], [0.62, gray]];
+      legs.forEach(([legX, color], i) => {
+        const swingPx = this.state === 'walk' || this.state === 'leave' ? Math.sin(this.walkPhase + (i % 2) * Math.PI) * 0.16 * sizePx : 0;
+        traceRoundedRect(context, legX * sizePx + swingPx - 0.18 * sizePx, -0.9 * sizePx, 0.36 * sizePx, 0.9 * sizePx, 0.12 * sizePx); fillAndOutline(context, color);
       });
-      thick(c, [[-1.1 * s, -1.2 * s], [-1.35 * s, -0.7 * s]], 0.1 * s, gray);
-      ell(c, 0, -1.1 * s, 1.15 * s, 0.75 * s); fs(c, gray);
-      const k = this.trunk;
-      const tipx = lerp(1.55 * s, 2.4 * s, k), tipy = lerp(-0.25 * s, -2.05 * s, k);
-      const cx = lerp(1.75 * s, 2.0 * s, k), cy = lerp(-0.9 * s, -1.1 * s, k);
-      c.lineCap = 'round';
-      c.beginPath(); c.moveTo(1.3 * s, -1.2 * s); c.quadraticCurveTo(cx, cy, tipx, tipy);
-      c.strokeStyle = OUT; c.lineWidth = 0.42 * s; c.stroke();
-      c.strokeStyle = gray; c.lineWidth = 0.32 * s; c.stroke();
-      circ(c, 1.0 * s, -1.4 * s, 0.55 * s); fs(c, gray);
-      ell(c, 0.72 * s, -1.38 * s, 0.42 * s, 0.56 * s, 0.1); fs(c, gray);
-      ell(c, 0.74 * s, -1.38 * s, 0.26 * s, 0.38 * s, 0.1); c.fillStyle = '#f4a6c0'; c.fill();
-      c.beginPath(); c.moveTo(1.25 * s, -1.05 * s); c.quadraticCurveTo(1.55 * s, -0.95 * s, 1.6 * s, -1.15 * s);
-      c.strokeStyle = OUT; c.lineWidth = 0.16 * s; c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 0.09 * s; c.stroke();
-      circ(c, 1.18 * s, -1.55 * s, 0.07 * s); c.fillStyle = OUT; c.fill();
-      c.restore();
+      strokeOutlinedLine(context, [[-1.1 * sizePx, -1.2 * sizePx], [-1.35 * sizePx, -0.7 * sizePx]], 0.1 * sizePx, gray);
+      traceEllipse(context, 0, -1.1 * sizePx, 1.15 * sizePx, 0.75 * sizePx); fillAndOutline(context, gray);
+      const raise = this.trunkRaise;
+      const tipX = lerp(1.55 * sizePx, 2.4 * sizePx, raise), tipY = lerp(-0.25 * sizePx, -2.05 * sizePx, raise);
+      const controlX = lerp(1.75 * sizePx, 2.0 * sizePx, raise), controlY = lerp(-0.9 * sizePx, -1.1 * sizePx, raise);
+      context.lineCap = 'round';
+      context.beginPath(); context.moveTo(1.3 * sizePx, -1.2 * sizePx); context.quadraticCurveTo(controlX, controlY, tipX, tipY);
+      context.strokeStyle = OUTLINE_COLOR; context.lineWidth = 0.42 * sizePx; context.stroke();
+      context.strokeStyle = gray; context.lineWidth = 0.32 * sizePx; context.stroke();
+      traceCircle(context, 1.0 * sizePx, -1.4 * sizePx, 0.55 * sizePx); fillAndOutline(context, gray);
+      traceEllipse(context, 0.72 * sizePx, -1.38 * sizePx, 0.42 * sizePx, 0.56 * sizePx, 0.1); fillAndOutline(context, gray);
+      traceEllipse(context, 0.74 * sizePx, -1.38 * sizePx, 0.26 * sizePx, 0.38 * sizePx, 0.1); context.fillStyle = '#f4a6c0'; context.fill();
+      context.beginPath(); context.moveTo(1.25 * sizePx, -1.05 * sizePx); context.quadraticCurveTo(1.55 * sizePx, -0.95 * sizePx, 1.6 * sizePx, -1.15 * sizePx);
+      context.strokeStyle = OUTLINE_COLOR; context.lineWidth = 0.16 * sizePx; context.stroke(); context.strokeStyle = '#ffffff'; context.lineWidth = 0.09 * sizePx; context.stroke();
+      traceCircle(context, 1.18 * sizePx, -1.55 * sizePx, 0.07 * sizePx); context.fillStyle = OUTLINE_COLOR; context.fill();
+      context.restore();
     }
   }
-  Elephant.needs = 1;
+  Elephant.needsLetter = true;
 
-  class Ptero {
-    constructor(L) {
-      this.L = L; L.target = true;
-      this.dir = Math.random() < 0.5 ? 1 : -1;
-      this.s = U * 5.5;
-      this.x = this.dir > 0 ? -this.s * 4 : W + this.s * 4; this.y = H * 0.08;
-      this.x0 = this.x; this.y0 = this.y;
-      this.state = 'swoop'; this.t = 0; this.flap = 0;
+  const PTERODACTYL_SWOOP_SECONDS = 1.9;
+  class Pterodactyl {
+    constructor(letter) {
+      this.letter = letter; letter.isTargeted = true;
+      this.direction = Math.random() < 0.5 ? 1 : -1;
+      this.sizePx = unitPx * 5.5;
+      this.x = this.direction > 0 ? -this.sizePx * 4 : sceneWidthPx + this.sizePx * 4; this.y = sceneHeightPx * 0.08;
+      this.startX = this.x; this.startY = this.y;
+      this.state = 'swoop'; this.secondsInState = 0; this.flapPhase = 0;
     }
-    update(dt) {
-      this.t += dt; this.flap += dt * (this.state === 'carry' ? 15 : 9);
-      const s = this.s, L = this.L;
+    update(deltaSeconds) {
+      this.secondsInState += deltaSeconds; this.flapPhase += deltaSeconds * (this.state === 'carry' ? 15 : 9);
+      const sizePx = this.sizePx, letter = this.letter;
       if (this.state === 'swoop') {
-        const k = smooth(this.t / 1.9), p = L.top();
-        this.x = lerp(this.x0, p.x, k); this.y = lerp(this.y0, p.y - s * 0.75, k);
-        if (this.t >= 1.9) { this.state = 'carry'; this.t = 0; L.holder = this; bubble('Iiih!', this.x, this.y - s * 1.6); }
+        const progress = smoothstep(this.secondsInState / PTERODACTYL_SWOOP_SECONDS), top = letter.topPoint();
+        this.x = lerp(this.startX, top.x, progress); this.y = lerp(this.startY, top.y - sizePx * 0.75, progress);
+        if (this.secondsInState >= PTERODACTYL_SWOOP_SECONDS) { this.state = 'carry'; this.secondsInState = 0; letter.holder = this; showBubble('Iiih!', this.x, this.y - sizePx * 1.6); }
       } else if (this.state === 'carry') {
-        this.x += this.dir * U * 22 * dt;
-        this.y -= H * (this.t < 1.3 ? 0.16 : 0.03) * dt;
-        L.dx = this.x - L.ax; L.dy = this.y + s * 0.75 + L.h - L.ay; L.rot = Math.sin(this.t * 4) * 0.18;
-        if (this.t > 2.1) this.drop('Ops!');
+        this.x += this.direction * unitPx * 22 * deltaSeconds;
+        this.y -= sceneHeightPx * (this.secondsInState < 1.3 ? 0.16 : 0.03) * deltaSeconds;
+        letter.offsetX = this.x - letter.anchorX; letter.offsetY = this.y + sizePx * 0.75 + letter.glyphHeight - letter.anchorY; letter.rotationRadians = Math.sin(this.secondsInState * 4) * 0.18;
+        if (this.secondsInState > 2.1) this.dropLetter('Ops!');
       } else {
-        this.x += this.dir * U * 30 * dt; this.y -= H * 0.3 * dt;
-        if (this.y < -s * 4 || this.x < -s * 5 || this.x > W + s * 5) return false;
+        this.x += this.direction * unitPx * 30 * deltaSeconds; this.y -= sceneHeightPx * 0.3 * deltaSeconds;
+        if (this.y < -sizePx * 4 || this.x < -sizePx * 5 || this.x > sceneWidthPx + sizePx * 5) return false;
       }
       return true;
     }
-    drop(text) {
+    dropLetter(text) {
       if (this.state === 'away') return;
-      if (this.L.holder === this) this.L.holder = null;
-      this.L.target = false; this.state = 'away'; this.t = 0;
-      bubble(text, this.x, this.y - this.s * 1.5);
+      if (this.letter.holder === this) this.letter.holder = null;
+      this.letter.isTargeted = false; this.state = 'away'; this.secondsInState = 0;
+      showBubble(text, this.x, this.y - this.sizePx * 1.5);
     }
-    poke() { this.drop('Ahi!'); }
-    flee() { this.drop('Aiuto!'); }
-    cleanup() { if (this.L.holder === this) this.L.holder = null; this.L.target = false; }
-    hit(x, y) { return Math.hypot(x - this.x, y - this.y) < this.s * 1.8; }
-    draw(c) {
-      const s = this.s, f = Math.sin(this.flap);
-      c.save(); c.translate(this.x, this.y); c.scale(this.dir, 1);
-      c.lineJoin = 'round';
-      const wing = (col, off) => {
-        c.beginPath(); c.moveTo(0.3 * s, -0.1 * s); c.lineTo(-0.2 * s + off, -2.2 * s * f); c.lineTo(-1.1 * s + off, -0.05 * s); c.closePath(); fs(c, col);
+    onPoked() { this.dropLetter('Ahi!'); }
+    flee() { this.dropLetter('Aiuto!'); }
+    cleanUp() { if (this.letter.holder === this) this.letter.holder = null; this.letter.isTargeted = false; }
+    isHitAt(x, y) { return Math.hypot(x - this.x, y - this.y) < this.sizePx * 1.8; }
+    draw(context) {
+      const sizePx = this.sizePx, wingLift = Math.sin(this.flapPhase);
+      context.save(); context.translate(this.x, this.y); context.scale(this.direction, 1);
+      context.lineJoin = 'round';
+      const drawWing = (color, offsetX) => {
+        context.beginPath(); context.moveTo(0.3 * sizePx, -0.1 * sizePx); context.lineTo(-0.2 * sizePx + offsetX, -2.2 * sizePx * wingLift); context.lineTo(-1.1 * sizePx + offsetX, -0.05 * sizePx); context.closePath(); fillAndOutline(context, color);
       };
-      wing('#b5617d', 0.35 * s);
+      drawWing('#b5617d', 0.35 * sizePx);
       if (this.state === 'carry') {
-        c.strokeStyle = OUT; c.lineWidth = 0.12 * s;
-        c.beginPath(); c.moveTo(-0.15 * s, 0.2 * s); c.lineTo(-0.05 * s, 0.75 * s); c.moveTo(0.15 * s, 0.2 * s); c.lineTo(0.12 * s, 0.75 * s); c.stroke();
+        context.strokeStyle = OUTLINE_COLOR; context.lineWidth = 0.12 * sizePx;
+        context.beginPath(); context.moveTo(-0.15 * sizePx, 0.2 * sizePx); context.lineTo(-0.05 * sizePx, 0.75 * sizePx); context.moveTo(0.15 * sizePx, 0.2 * sizePx); context.lineTo(0.12 * sizePx, 0.75 * sizePx); context.stroke();
       }
-      ell(c, 0, 0, 0.9 * s, 0.32 * s); fs(c, '#a8506c');
-      c.beginPath(); c.moveTo(0.75 * s, -0.25 * s); c.lineTo(0.1 * s, -0.8 * s); c.lineTo(0.95 * s, -0.05 * s); c.closePath(); fs(c, '#ff9e6b');
-      circ(c, 0.95 * s, -0.12 * s, 0.32 * s); fs(c, '#a8506c');
-      c.beginPath(); c.moveTo(1.15 * s, -0.22 * s); c.lineTo(2.05 * s, 0.05 * s); c.lineTo(1.15 * s, 0.05 * s); c.closePath(); fs(c, '#ffcf6b');
-      circ(c, 1.0 * s, -0.2 * s, 0.07 * s); c.fillStyle = OUT; c.fill();
-      wing('#d98aa0', 0);
-      c.restore();
+      traceEllipse(context, 0, 0, 0.9 * sizePx, 0.32 * sizePx); fillAndOutline(context, '#a8506c');
+      context.beginPath(); context.moveTo(0.75 * sizePx, -0.25 * sizePx); context.lineTo(0.1 * sizePx, -0.8 * sizePx); context.lineTo(0.95 * sizePx, -0.05 * sizePx); context.closePath(); fillAndOutline(context, '#ff9e6b');
+      traceCircle(context, 0.95 * sizePx, -0.12 * sizePx, 0.32 * sizePx); fillAndOutline(context, '#a8506c');
+      context.beginPath(); context.moveTo(1.15 * sizePx, -0.22 * sizePx); context.lineTo(2.05 * sizePx, 0.05 * sizePx); context.lineTo(1.15 * sizePx, 0.05 * sizePx); context.closePath(); fillAndOutline(context, '#ffcf6b');
+      traceCircle(context, 1.0 * sizePx, -0.2 * sizePx, 0.07 * sizePx); context.fillStyle = OUTLINE_COLOR; context.fill();
+      drawWing('#d98aa0', 0);
+      context.restore();
     }
   }
-  Ptero.needs = 1;
+  Pterodactyl.needsLetter = true;
 
+  const TREX_STOMP_LIFT_SECONDS = 0.5;
+  const TREX_BITE_SECONDS = 0.9;
   class TRex {
-    constructor(L) {
-      this.big = true; this.L = L; L.target = true;
-      this.dir = L.ax < W / 2 ? 1 : -1;
-      this.s = Math.min(H * 0.66, W * 0.85) / 10;
-      const s = this.s;
-      this.x = this.dir > 0 ? -s * 3 : W + s * 3;
-      this.stopX = L.ax - this.dir * s * 5.6;
-      this.ph = 0; this.lastStep = 0; this.steps = 0;
-      this.state = 'walk'; this.t = 0; this.once = {};
-      this.head = 0; this.jaw = 0.15; this.off = { x: 0, y: 0 }; this.lift = 0; this.arm = 0; this.speed = s * 2.1;
+    constructor(letter) {
+      this.isBig = true; this.letter = letter; letter.isTargeted = true;
+      this.direction = letter.anchorX < sceneWidthPx / 2 ? 1 : -1;
+      this.sizePx = Math.min(sceneHeightPx * 0.66, sceneWidthPx * 0.85) / 10;
+      const sizePx = this.sizePx;
+      this.x = this.direction > 0 ? -sizePx * 3 : sceneWidthPx + sizePx * 3;
+      this.stopX = letter.anchorX - this.direction * sizePx * 5.6;
+      this.walkPhase = 0; this.lastStepIndex = 0; this.stepCount = 0;
+      this.state = 'walk'; this.secondsInState = 0; this.hasDone = {};
+      this.headAngleRadians = 0; this.jawOpening = 0.15; this.headOffset = { x: 0, y: 0 }; this.footLiftPx = 0; this.armPhase = 0; this.speedPxPerSecond = sizePx * 2.1;
     }
-    R(a, px, py) { return { x: px * Math.cos(a) - py * Math.sin(a), y: px * Math.sin(a) + py * Math.cos(a) }; }
-    hb(a = this.head, off = this.off) { const s = this.s, r = this.R(a, 1.0 * s, -0.5 * s); return { x: 2.2 * s + r.x + off.x, y: -6.6 * s + r.y + off.y }; }
-    mouthLocal(a = this.head, off = this.off) { const h = this.hb(a, off), r = this.R(a, 2.4 * this.s, 0.25 * this.s); return { x: h.x + r.x, y: h.y + r.y }; }
-    world(p) { return { x: this.x + this.dir * p.x, y: GY + p.y }; }
-    solve() {
-      const p = this.L.center(), tl = { x: (p.x - this.x) * this.dir, y: p.y - GY };
-      let best = 0, bd = Infinity;
-      for (let a = -0.4; a <= 1.7; a += 0.02) {
-        const m = this.mouthLocal(a, { x: 0, y: 0 });
-        const d = (m.x - tl.x) ** 2 + (m.y - tl.y) ** 2;
-        if (d < bd) { bd = d; best = a; }
+    rotatePoint(angleRadians, x, y) { return { x: x * Math.cos(angleRadians) - y * Math.sin(angleRadians), y: x * Math.sin(angleRadians) + y * Math.cos(angleRadians) }; }
+    headBasePoint(headAngleRadians = this.headAngleRadians, headOffset = this.headOffset) { const sizePx = this.sizePx, rotated = this.rotatePoint(headAngleRadians, 1.0 * sizePx, -0.5 * sizePx); return { x: 2.2 * sizePx + rotated.x + headOffset.x, y: -6.6 * sizePx + rotated.y + headOffset.y }; }
+    mouthPointLocal(headAngleRadians = this.headAngleRadians, headOffset = this.headOffset) { const headBase = this.headBasePoint(headAngleRadians, headOffset), rotated = this.rotatePoint(headAngleRadians, 2.4 * this.sizePx, 0.25 * this.sizePx); return { x: headBase.x + rotated.x, y: headBase.y + rotated.y }; }
+    toScene(pointLocal) { return { x: this.x + this.direction * pointLocal.x, y: groundY + pointLocal.y }; }
+    aimBite() {
+      const center = this.letter.centerPoint(), targetLocal = { x: (center.x - this.x) * this.direction, y: center.y - groundY };
+      let bestAngleRadians = 0, bestDistanceSquared = Infinity;
+      for (let angleRadians = -0.4; angleRadians <= 1.7; angleRadians += 0.02) {
+        const mouth = this.mouthPointLocal(angleRadians, { x: 0, y: 0 });
+        const distanceSquared = (mouth.x - targetLocal.x) ** 2 + (mouth.y - targetLocal.y) ** 2;
+        if (distanceSquared < bestDistanceSquared) { bestDistanceSquared = distanceSquared; bestAngleRadians = angleRadians; }
       }
-      const m = this.mouthLocal(best, { x: 0, y: 0 });
-      return { a: best, off: { x: tl.x - m.x, y: tl.y - m.y } };
+      const mouth = this.mouthPointLocal(bestAngleRadians, { x: 0, y: 0 });
+      return { headAngleRadians: bestAngleRadians, headOffset: { x: targetLocal.x - mouth.x, y: targetLocal.y - mouth.y } };
     }
-    step(power) {
-      const s = this.s;
-      if (this.x < -s * 2 || this.x > W + s * 2) return;
-      shake(U * (0.8 + 1.4 * power));
-      for (const L of letters) L.jump(H * 0.16 * power, rand(-0.6, 0.6));
-      const foot = this.world({ x: 1.0 * s, y: 0 });
-      dust(foot.x, GY, 6);
-      if (this.steps++ < 3) bubble('BUM!', foot.x, GY - s * 1.6, { size: U * 3.4, color: '#ffe9a8' });
+    takeStep(power) {
+      const sizePx = this.sizePx;
+      if (this.x < -sizePx * 2 || this.x > sceneWidthPx + sizePx * 2) return;
+      shakeScreen(unitPx * (0.8 + 1.4 * power));
+      for (const letter of letters) letter.jump(sceneHeightPx * 0.16 * power, randomBetween(-0.6, 0.6));
+      const foot = this.toScene({ x: 1.0 * sizePx, y: 0 });
+      kickUpDust(foot.x, groundY, 6);
+      if (this.stepCount++ < 3) showBubble('BUM!', foot.x, groundY - sizePx * 1.6, { fontSizePx: unitPx * 3.4, color: '#ffe9a8' });
     }
-    hold() {
-      const m = this.world(this.mouthLocal()), L = this.L;
-      const rot = this.dir * this.head * 0.5 + Math.sin(T * 10) * 0.08;
-      L.rot = rot;
-      const h2 = L.h * 0.5;
-      L.dx = m.x - h2 * Math.sin(rot) - L.ax;
-      L.dy = m.y + h2 * Math.cos(rot) - L.ay;
+    holdLetter() {
+      const mouth = this.toScene(this.mouthPointLocal()), letter = this.letter;
+      const rotationRadians = this.direction * this.headAngleRadians * 0.5 + Math.sin(elapsedSeconds * 10) * 0.08;
+      letter.rotationRadians = rotationRadians;
+      const halfHeight = letter.glyphHeight * 0.5;
+      letter.offsetX = mouth.x - halfHeight * Math.sin(rotationRadians) - letter.anchorX;
+      letter.offsetY = mouth.y + halfHeight * Math.cos(rotationRadians) - letter.anchorY;
     }
-    release(vy) {
-      const L = this.L;
-      if (L.holder !== this) return;
-      L.holder = null;
-      L.vx = -L.dx * 1.6; L.vy = -vy; L.vr = this.dir * 9; L.dy = Math.min(L.dy, -2);
+    releaseLetter(upwardSpeed) {
+      const letter = this.letter;
+      if (letter.holder !== this) return;
+      letter.holder = null;
+      letter.velocityX = -letter.offsetX * 1.6; letter.velocityY = -upwardSpeed; letter.spinRadiansPerSecond = this.direction * 9; letter.offsetY = Math.min(letter.offsetY, -2);
     }
-    update(dt) {
-      this.t += dt;
-      const s = this.s, ease = (v, to, k) => lerp(v, to, Math.min(1, dt * k));
-      const st = this.state;
-      if (st === 'walk' || st === 'leave') {
-        const fast = st === 'leave' ? 1.35 : 1;
-        this.ph += dt * 2.4 * fast;
-        this.x += this.dir * this.speed * fast * dt;
-        const k = Math.floor(this.ph / Math.PI);
-        if (k !== this.lastStep) { this.lastStep = k; this.step(st === 'leave' ? 0.6 : 0.5); }
-        this.head = ease(this.head, Math.sin(this.ph) * 0.05, 4);
-        this.jaw = ease(this.jaw, st === 'leave' ? 0.25 : 0.15, 5);
-        this.off.x = ease(this.off.x, 0, 4); this.off.y = ease(this.off.y, 0, 4);
-        if (st === 'walk' && this.dir * (this.x - this.stopX) >= 0) { this.state = 'roar'; this.t = 0; }
-        if (st === 'leave' && (this.x < -s * 9.5 || this.x > W + s * 9.5)) return false;
-      } else if (st === 'roar') {
-        this.head = ease(this.head, -0.4, 5); this.jaw = ease(this.jaw, 1, 6); this.arm += dt * 14;
-        if (this.t > 0.15 && !this.once.roar) {
-          this.once.roar = true;
-          const m = this.world(this.mouthLocal());
-          bubble('ROOOAAARR!', m.x, m.y - s * 1.8, { size: U * 5, color: '#ffe066', life: 1.7 });
+    update(deltaSeconds) {
+      this.secondsInState += deltaSeconds;
+      const sizePx = this.sizePx, easeToward = (value, target, rate) => lerp(value, target, Math.min(1, deltaSeconds * rate));
+      const stateAtStart = this.state;
+      if (stateAtStart === 'walk' || stateAtStart === 'leave') {
+        const speedFactor = stateAtStart === 'leave' ? 1.35 : 1;
+        this.walkPhase += deltaSeconds * 2.4 * speedFactor;
+        this.x += this.direction * this.speedPxPerSecond * speedFactor * deltaSeconds;
+        const stepIndex = Math.floor(this.walkPhase / Math.PI);
+        if (stepIndex !== this.lastStepIndex) { this.lastStepIndex = stepIndex; this.takeStep(stateAtStart === 'leave' ? 0.6 : 0.5); }
+        this.headAngleRadians = easeToward(this.headAngleRadians, Math.sin(this.walkPhase) * 0.05, 4);
+        this.jawOpening = easeToward(this.jawOpening, stateAtStart === 'leave' ? 0.25 : 0.15, 5);
+        this.headOffset.x = easeToward(this.headOffset.x, 0, 4); this.headOffset.y = easeToward(this.headOffset.y, 0, 4);
+        if (stateAtStart === 'walk' && this.direction * (this.x - this.stopX) >= 0) { this.state = 'roar'; this.secondsInState = 0; }
+        if (stateAtStart === 'leave' && (this.x < -sizePx * 9.5 || this.x > sceneWidthPx + sizePx * 9.5)) return false;
+      } else if (stateAtStart === 'roar') {
+        this.headAngleRadians = easeToward(this.headAngleRadians, -0.4, 5); this.jawOpening = easeToward(this.jawOpening, 1, 6); this.armPhase += deltaSeconds * 14;
+        if (this.secondsInState > 0.15 && !this.hasDone.roar) {
+          this.hasDone.roar = true;
+          const mouth = this.toScene(this.mouthPointLocal());
+          showBubble('ROOOAAARR!', mouth.x, mouth.y - sizePx * 1.8, { fontSizePx: unitPx * 5, color: '#ffe066', lifetimeSeconds: 1.7 });
         }
-        for (const L of letters) L.shake = 1;
-        shake(U * 0.9);
-        if (this.t > 1.5) { this.state = 'stomp'; this.t = 0; }
-      } else if (st === 'stomp') {
-        this.head = ease(this.head, -0.1, 4); this.jaw = ease(this.jaw, 0.3, 4);
-        if (this.t < 0.5) this.lift = 2.6 * s * smooth(this.t / 0.5);
+        for (const letter of letters) letter.jitter = 1;
+        shakeScreen(unitPx * 0.9);
+        if (this.secondsInState > 1.5) { this.state = 'stomp'; this.secondsInState = 0; }
+      } else if (stateAtStart === 'stomp') {
+        this.headAngleRadians = easeToward(this.headAngleRadians, -0.1, 4); this.jawOpening = easeToward(this.jawOpening, 0.3, 4);
+        if (this.secondsInState < TREX_STOMP_LIFT_SECONDS) this.footLiftPx = 2.6 * sizePx * smoothstep(this.secondsInState / TREX_STOMP_LIFT_SECONDS);
         else {
-          this.lift = 0;
-          if (!this.once.stomp) {
-            this.once.stomp = true;
-            shake(U * 3.2);
-            for (const L of letters) L.jump(H * rand(0.95, 1.25), rand(-5, 5));
-            const foot = this.world({ x: 1.4 * s, y: 0 });
-            dust(foot.x, GY, 18); leaves(14);
-            bubble('BUM!!', foot.x, GY - s * 1.4, { size: U * 4.5, color: '#ffe9a8' });
+          this.footLiftPx = 0;
+          if (!this.hasDone.stomp) {
+            this.hasDone.stomp = true;
+            shakeScreen(unitPx * 3.2);
+            for (const letter of letters) letter.jump(sceneHeightPx * randomBetween(0.95, 1.25), randomBetween(-5, 5));
+            const foot = this.toScene({ x: 1.4 * sizePx, y: 0 });
+            kickUpDust(foot.x, groundY, 18); dropLeaves(14);
+            showBubble('BUM!!', foot.x, groundY - sizePx * 1.4, { fontSizePx: unitPx * 4.5, color: '#ffe9a8' });
           }
         }
-        if (this.t > 1.0) { this.state = 'wait'; this.t = 0; }
-      } else if (st === 'wait') {
-        this.head = ease(this.head, 0, 4); this.jaw = ease(this.jaw, 0.2, 4);
-        if (this.t > 1.2) { this.state = 'bite'; this.t = 0; this.h0 = this.head; }
-      } else if (st === 'bite') {
-        const sol = this.solve(), k = smooth(this.t / 0.9);
-        this.head = lerp(this.h0, sol.a, k);
-        this.off = { x: sol.off.x * k, y: sol.off.y * k };
-        this.jaw = k < 0.75 ? lerp(0.2, 1, k / 0.75) : lerp(1, 0.12, (k - 0.75) / 0.25);
-        if (this.t >= 0.9) {
-          this.state = 'chew'; this.t = 0; this.L.holder = this;
-          const m = this.world(this.mouthLocal());
-          bubble('GNAM!', m.x, m.y - s * 1.6, { size: U * 4 });
+        if (this.secondsInState > 1.0) { this.state = 'wait'; this.secondsInState = 0; }
+      } else if (stateAtStart === 'wait') {
+        this.headAngleRadians = easeToward(this.headAngleRadians, 0, 4); this.jawOpening = easeToward(this.jawOpening, 0.2, 4);
+        if (this.secondsInState > 1.2) { this.state = 'bite'; this.secondsInState = 0; this.biteStartHeadAngleRadians = this.headAngleRadians; }
+      } else if (stateAtStart === 'bite') {
+        const bite = this.aimBite(), progress = smoothstep(this.secondsInState / TREX_BITE_SECONDS);
+        this.headAngleRadians = lerp(this.biteStartHeadAngleRadians, bite.headAngleRadians, progress);
+        this.headOffset = { x: bite.headOffset.x * progress, y: bite.headOffset.y * progress };
+        this.jawOpening = progress < 0.75 ? lerp(0.2, 1, progress / 0.75) : lerp(1, 0.12, (progress - 0.75) / 0.25);
+        if (this.secondsInState >= TREX_BITE_SECONDS) {
+          this.state = 'chew'; this.secondsInState = 0; this.letter.holder = this;
+          const mouth = this.toScene(this.mouthPointLocal());
+          showBubble('GNAM!', mouth.x, mouth.y - sizePx * 1.6, { fontSizePx: unitPx * 4 });
         }
-      } else if (st === 'chew') {
-        this.head = ease(this.head, -0.2, 3); this.off.x = ease(this.off.x, 0, 3); this.off.y = ease(this.off.y, 0, 3);
-        this.jaw = 0.12 + 0.2 * Math.abs(Math.sin(this.t * 10));
-        this.hold(); this.L.shake = 0.7;
-        for (const at of [0.6, 1.2]) {
-          if (this.t > at && !this.once['g' + at]) {
-            this.once['g' + at] = true;
-            const m = this.world(this.mouthLocal());
-            bubble('gnam', m.x + this.dir * s, m.y - s * 1.2, { size: U * 2.6 });
+      } else if (stateAtStart === 'chew') {
+        this.headAngleRadians = easeToward(this.headAngleRadians, -0.2, 3); this.headOffset.x = easeToward(this.headOffset.x, 0, 3); this.headOffset.y = easeToward(this.headOffset.y, 0, 3);
+        this.jawOpening = 0.12 + 0.2 * Math.abs(Math.sin(this.secondsInState * 10));
+        this.holdLetter(); this.letter.jitter = 0.7;
+        for (const gnamSeconds of [0.6, 1.2]) {
+          if (this.secondsInState > gnamSeconds && !this.hasDone['gnam' + gnamSeconds]) {
+            this.hasDone['gnam' + gnamSeconds] = true;
+            const mouth = this.toScene(this.mouthPointLocal());
+            showBubble('gnam', mouth.x + this.direction * sizePx, mouth.y - sizePx * 1.2, { fontSizePx: unitPx * 2.6 });
           }
         }
-        if (this.t > 1.8) {
-          this.state = 'spit'; this.t = 0;
-          this.release(H * 0.75);
-          const m = this.world(this.mouthLocal());
-          bubble('PUAH!', m.x, m.y - s * 1.8, { size: U * 4.4, color: '#c8ffb0' });
+        if (this.secondsInState > 1.8) {
+          this.state = 'spit'; this.secondsInState = 0;
+          this.releaseLetter(sceneHeightPx * 0.75);
+          const mouth = this.toScene(this.mouthPointLocal());
+          showBubble('PUAH!', mouth.x, mouth.y - sizePx * 1.8, { fontSizePx: unitPx * 4.4, color: '#c8ffb0' });
         }
-      } else if (st === 'spit') {
-        this.jaw = ease(this.jaw, 0.9, 8);
-        if (this.t > 0.7) { this.state = 'leave'; this.t = 0; this.L.target = false; }
+      } else if (stateAtStart === 'spit') {
+        this.jawOpening = easeToward(this.jawOpening, 0.9, 8);
+        if (this.secondsInState > 0.7) { this.state = 'leave'; this.secondsInState = 0; this.letter.isTargeted = false; }
       }
-      if (st === 'chew' || st === 'bite') {
+      if (stateAtStart === 'chew' || stateAtStart === 'bite') {
         /* niente */
       }
-      if (this.snap > 0) { this.snap -= dt; this.jaw = Math.max(this.jaw, this.snap > 0.2 ? 1 : 0.1); }
+      if (this.snapSeconds > 0) { this.snapSeconds -= deltaSeconds; this.jawOpening = Math.max(this.jawOpening, this.snapSeconds > 0.2 ? 1 : 0.1); }
       return true;
     }
-    poke() {
-      const s = this.s;
-      const m = this.world(this.mouthLocal());
-      if (this.L.holder === this) {
-        this.release(H * 0.45);
-        bubble('AHI!', m.x, m.y - s * 1.8, { size: U * 4 });
-        this.state = 'leave'; this.t = 0; this.L.target = false;
+    onPoked() {
+      const sizePx = this.sizePx;
+      const mouth = this.toScene(this.mouthPointLocal());
+      if (this.letter.holder === this) {
+        this.releaseLetter(sceneHeightPx * 0.45);
+        showBubble('AHI!', mouth.x, mouth.y - sizePx * 1.8, { fontSizePx: unitPx * 4 });
+        this.state = 'leave'; this.secondsInState = 0; this.letter.isTargeted = false;
       } else if (this.state !== 'leave') {
-        bubble('Eh?!', m.x, m.y - s * 1.8, { size: U * 3.6 });
-        this.snap = 0.4;
+        showBubble('Eh?!', mouth.x, mouth.y - sizePx * 1.8, { fontSizePx: unitPx * 3.6 });
+        this.snapSeconds = 0.4;
       }
     }
-    cleanup() { if (this.L.holder === this) this.L.holder = null; this.L.target = false; }
-    hit(x, y) {
-      const s = this.s, b = this.world({ x: 0.4 * s, y: -5.3 * s });
-      const h = this.hb(), hw = this.world({ x: h.x + 1.6 * s, y: h.y - 0.4 * s });
-      return Math.hypot(x - b.x, y - b.y) < s * 2.8 || Math.hypot(x - hw.x, y - hw.y) < s * 1.7;
+    cleanUp() { if (this.letter.holder === this) this.letter.holder = null; this.letter.isTargeted = false; }
+    isHitAt(x, y) {
+      const sizePx = this.sizePx, body = this.toScene({ x: 0.4 * sizePx, y: -5.3 * sizePx });
+      const headBase = this.headBasePoint(), head = this.toScene({ x: headBase.x + 1.6 * sizePx, y: headBase.y - 0.4 * sizePx });
+      return Math.hypot(x - body.x, y - body.y) < sizePx * 2.8 || Math.hypot(x - head.x, y - head.y) < sizePx * 1.7;
     }
-    leg(c, p, color, far) {
-      const s = this.s, hip = { x: 0.1 * s, y: -4.1 * s };
-      let fx, fy;
-      if (this.state === 'walk' || this.state === 'leave') { fx = 0.3 * s - 1.5 * s * Math.cos(p); fy = -Math.max(0, Math.sin(p)) * 1.0 * s; }
-      else { fx = far ? -0.6 * s : 0.9 * s; fy = 0; }
-      if (!far && this.lift > 0) { fx = 1.4 * s; fy = -this.lift; }
-      const K = { x: (hip.x + fx) / 2 + 0.9 * s, y: (hip.y + fy) / 2 - 0.3 * s };
-      const A = { x: fx - 0.5 * s, y: fy - 0.8 * s };
-      thick(c, [[K.x, K.y], [A.x, A.y]], 0.9 * s, color);
-      thick(c, [[A.x, A.y], [fx + 0.7 * s, fy - 0.1 * s]], 0.6 * s, color);
-      for (let i = 0; i < 3; i++) tri(c, [fx + (0.55 + i * 0.22) * s, fy - 0.05 * s], [fx + (0.95 + i * 0.22) * s, fy + 0.02 * s], [fx + (0.6 + i * 0.22) * s, fy - 0.3 * s], '#fff8e6');
-      ell(c, (hip.x + K.x) / 2, (hip.y + K.y) / 2, 1.2 * s, 1.55 * s, -0.35); fs(c, color);
+    drawLeg(context, phase, color, isFarLeg) {
+      const sizePx = this.sizePx, hip = { x: 0.1 * sizePx, y: -4.1 * sizePx };
+      let footX, footY;
+      if (this.state === 'walk' || this.state === 'leave') { footX = 0.3 * sizePx - 1.5 * sizePx * Math.cos(phase); footY = -Math.max(0, Math.sin(phase)) * 1.0 * sizePx; }
+      else { footX = isFarLeg ? -0.6 * sizePx : 0.9 * sizePx; footY = 0; }
+      if (!isFarLeg && this.footLiftPx > 0) { footX = 1.4 * sizePx; footY = -this.footLiftPx; }
+      const knee = { x: (hip.x + footX) / 2 + 0.9 * sizePx, y: (hip.y + footY) / 2 - 0.3 * sizePx };
+      const ankle = { x: footX - 0.5 * sizePx, y: footY - 0.8 * sizePx };
+      strokeOutlinedLine(context, [[knee.x, knee.y], [ankle.x, ankle.y]], 0.9 * sizePx, color);
+      strokeOutlinedLine(context, [[ankle.x, ankle.y], [footX + 0.7 * sizePx, footY - 0.1 * sizePx]], 0.6 * sizePx, color);
+      for (let i = 0; i < 3; i++) fillOutlinedTriangle(context, [footX + (0.55 + i * 0.22) * sizePx, footY - 0.05 * sizePx], [footX + (0.95 + i * 0.22) * sizePx, footY + 0.02 * sizePx], [footX + (0.6 + i * 0.22) * sizePx, footY - 0.3 * sizePx], '#fff8e6');
+      traceEllipse(context, (hip.x + knee.x) / 2, (hip.y + knee.y) / 2, 1.2 * sizePx, 1.55 * sizePx, -0.35); fillAndOutline(context, color);
     }
-    armDraw(c, color, phase) {
-      const s = this.s, w = this.state === 'roar' ? Math.sin(this.arm + phase) * 0.3 * s : 0;
-      thick(c, [[2.5 * s, -5.5 * s], [3.1 * s, -4.9 * s + w], [3.5 * s, -5.2 * s + w]], 0.36 * s, color);
+    drawArm(context, color, phase) {
+      const sizePx = this.sizePx, wavePx = this.state === 'roar' ? Math.sin(this.armPhase + phase) * 0.3 * sizePx : 0;
+      strokeOutlinedLine(context, [[2.5 * sizePx, -5.5 * sizePx], [3.1 * sizePx, -4.9 * sizePx + wavePx], [3.5 * sizePx, -5.2 * sizePx + wavePx]], 0.36 * sizePx, color);
     }
-    drawHead(c) {
-      const s = this.s, col = '#46b04a', dk = '#2f8a3a', J = this.jaw * 0.6;
-      const lp = (x, y) => { const dx = x - 0.3 * s, dy = y - 0.05 * s; return [0.3 * s + dx * Math.cos(J) - dy * Math.sin(J), 0.05 * s + dx * Math.sin(J) + dy * Math.cos(J)]; };
-      if (J > 0.03) {
-        const q = lp(3.0 * s, 0.1 * s), r = lp(0.5 * s, 0.4 * s);
-        c.beginPath(); c.moveTo(0.3 * s, 0.05 * s); c.lineTo(3.25 * s, 0.05 * s); c.lineTo(q[0], q[1]); c.lineTo(r[0], r[1]); c.closePath();
-        c.fillStyle = '#b0233b'; c.fill();
+    drawHead(context) {
+      const sizePx = this.sizePx, green = '#46b04a', darkGreen = '#2f8a3a', jawAngleRadians = this.jawOpening * 0.6;
+      const rotateAroundJawHinge = (x, y) => { const dx = x - 0.3 * sizePx, dy = y - 0.05 * sizePx; return [0.3 * sizePx + dx * Math.cos(jawAngleRadians) - dy * Math.sin(jawAngleRadians), 0.05 * sizePx + dx * Math.sin(jawAngleRadians) + dy * Math.cos(jawAngleRadians)]; };
+      if (jawAngleRadians > 0.03) {
+        const jawTip = rotateAroundJawHinge(3.0 * sizePx, 0.1 * sizePx), jawBack = rotateAroundJawHinge(0.5 * sizePx, 0.4 * sizePx);
+        context.beginPath(); context.moveTo(0.3 * sizePx, 0.05 * sizePx); context.lineTo(3.25 * sizePx, 0.05 * sizePx); context.lineTo(jawTip[0], jawTip[1]); context.lineTo(jawBack[0], jawBack[1]); context.closePath();
+        context.fillStyle = '#b0233b'; context.fill();
       }
-      c.save(); c.translate(0.3 * s, 0.05 * s); c.rotate(J);
-      for (let x = 0.6 * s; x < 2.6 * s; x += 0.34 * s) tri(c, [x, 0.02 * s], [x + 0.15 * s, -0.26 * s], [x + 0.3 * s, 0.02 * s], '#ffffff');
-      c.beginPath(); c.moveTo(0, 0); c.lineTo(2.95 * s, 0); c.lineTo(2.75 * s, 0.45 * s); c.quadraticCurveTo(1.2 * s, 0.82 * s, 0.1 * s, 0.6 * s); c.closePath(); fs(c, col);
-      if (this.state === 'spit') { ell(c, 2.3 * s, 0.1 * s, 0.8 * s, 0.18 * s, 0.1); fs(c, '#ff7aa2', U * 0.3); }
-      c.restore();
-      c.beginPath();
-      c.moveTo(-0.4 * s, -0.5 * s);
-      c.quadraticCurveTo(0.2 * s, -1.55 * s, 1.6 * s, -1.4 * s);
-      c.quadraticCurveTo(3.1 * s, -1.25 * s, 3.5 * s, -0.65 * s);
-      c.quadraticCurveTo(3.65 * s, -0.1 * s, 3.3 * s, 0.05 * s);
-      c.lineTo(0.3 * s, 0.05 * s);
-      c.quadraticCurveTo(-0.45 * s, 0.1 * s, -0.4 * s, -0.5 * s);
-      c.closePath(); fs(c, col);
-      for (let x = 0.9 * s; x < 3.1 * s; x += 0.33 * s) tri(c, [x, 0.04 * s], [x + 0.15 * s, 0.33 * s], [x + 0.3 * s, 0.04 * s], '#ffffff');
-      circ(c, 0.85 * s, -1.1 * s, 0.14 * s); c.fillStyle = dk; c.fill();
-      circ(c, 1.25 * s, -1.28 * s, 0.1 * s); c.fill();
-      ell(c, 3.2 * s, -0.78 * s, 0.1 * s, 0.06 * s); c.fillStyle = OUT; c.fill();
-      circ(c, 1.45 * s, -0.85 * s, 0.34 * s); fs(c, '#ffffff');
-      circ(c, 1.56 * s, -0.8 * s, 0.15 * s); c.fillStyle = OUT; c.fill();
-      circ(c, 1.6 * s, -0.86 * s, 0.05 * s); c.fillStyle = '#ffffff'; c.fill();
-      const angry = this.state === 'roar' || this.state === 'bite' ? 0.18 * s : 0;
-      thick(c, [[1.0 * s, -1.28 * s - angry * 0.3], [1.9 * s, -1.05 * s + angry]], 0.14 * s, dk);
+      context.save(); context.translate(0.3 * sizePx, 0.05 * sizePx); context.rotate(jawAngleRadians);
+      for (let x = 0.6 * sizePx; x < 2.6 * sizePx; x += 0.34 * sizePx) fillOutlinedTriangle(context, [x, 0.02 * sizePx], [x + 0.15 * sizePx, -0.26 * sizePx], [x + 0.3 * sizePx, 0.02 * sizePx], '#ffffff');
+      context.beginPath(); context.moveTo(0, 0); context.lineTo(2.95 * sizePx, 0); context.lineTo(2.75 * sizePx, 0.45 * sizePx); context.quadraticCurveTo(1.2 * sizePx, 0.82 * sizePx, 0.1 * sizePx, 0.6 * sizePx); context.closePath(); fillAndOutline(context, green);
+      if (this.state === 'spit') { traceEllipse(context, 2.3 * sizePx, 0.1 * sizePx, 0.8 * sizePx, 0.18 * sizePx, 0.1); fillAndOutline(context, '#ff7aa2', unitPx * 0.3); }
+      context.restore();
+      context.beginPath();
+      context.moveTo(-0.4 * sizePx, -0.5 * sizePx);
+      context.quadraticCurveTo(0.2 * sizePx, -1.55 * sizePx, 1.6 * sizePx, -1.4 * sizePx);
+      context.quadraticCurveTo(3.1 * sizePx, -1.25 * sizePx, 3.5 * sizePx, -0.65 * sizePx);
+      context.quadraticCurveTo(3.65 * sizePx, -0.1 * sizePx, 3.3 * sizePx, 0.05 * sizePx);
+      context.lineTo(0.3 * sizePx, 0.05 * sizePx);
+      context.quadraticCurveTo(-0.45 * sizePx, 0.1 * sizePx, -0.4 * sizePx, -0.5 * sizePx);
+      context.closePath(); fillAndOutline(context, green);
+      for (let x = 0.9 * sizePx; x < 3.1 * sizePx; x += 0.33 * sizePx) fillOutlinedTriangle(context, [x, 0.04 * sizePx], [x + 0.15 * sizePx, 0.33 * sizePx], [x + 0.3 * sizePx, 0.04 * sizePx], '#ffffff');
+      traceCircle(context, 0.85 * sizePx, -1.1 * sizePx, 0.14 * sizePx); context.fillStyle = darkGreen; context.fill();
+      traceCircle(context, 1.25 * sizePx, -1.28 * sizePx, 0.1 * sizePx); context.fill();
+      traceEllipse(context, 3.2 * sizePx, -0.78 * sizePx, 0.1 * sizePx, 0.06 * sizePx); context.fillStyle = OUTLINE_COLOR; context.fill();
+      traceCircle(context, 1.45 * sizePx, -0.85 * sizePx, 0.34 * sizePx); fillAndOutline(context, '#ffffff');
+      traceCircle(context, 1.56 * sizePx, -0.8 * sizePx, 0.15 * sizePx); context.fillStyle = OUTLINE_COLOR; context.fill();
+      traceCircle(context, 1.6 * sizePx, -0.86 * sizePx, 0.05 * sizePx); context.fillStyle = '#ffffff'; context.fill();
+      const frownPx = this.state === 'roar' || this.state === 'bite' ? 0.18 * sizePx : 0;
+      strokeOutlinedLine(context, [[1.0 * sizePx, -1.28 * sizePx - frownPx * 0.3], [1.9 * sizePx, -1.05 * sizePx + frownPx]], 0.14 * sizePx, darkGreen);
     }
-    draw(c) {
-      const s = this.s, col = '#46b04a', dk = '#2f8a3a', belly = '#d6ee8a';
-      c.save(); c.translate(this.x, GY); c.scale(this.dir, 1);
-      c.lineJoin = 'round'; c.lineCap = 'round';
-      this.leg(c, this.ph + Math.PI, dk, true);
-      const sw = Math.sin(T * 2.2) * 0.5 * s;
-      c.beginPath(); c.moveTo(-1.0 * s, -6.3 * s); c.quadraticCurveTo(-4.8 * s, -6.9 * s, -8.8 * s, -4.6 * s + sw); c.quadraticCurveTo(-4.8 * s, -4.9 * s, -0.8 * s, -3.9 * s); c.closePath(); fs(c, col);
-      this.armDraw(c, dk, 1.5);
-      const HB = this.hb();
-      c.beginPath(); c.moveTo(1.0 * s, -7.0 * s); c.lineTo(HB.x - 0.3 * s, HB.y - 1.0 * s); c.lineTo(HB.x + 0.5 * s, HB.y + 0.5 * s); c.lineTo(2.6 * s, -4.6 * s); c.closePath(); fs(c, col);
-      ell(c, 0.4 * s, -5.3 * s, 2.9 * s, 2.0 * s, -0.22); fs(c, col);
-      ell(c, 1.2 * s, -4.6 * s, 1.9 * s, 0.95 * s, -0.35); c.fillStyle = belly; c.fill();
-      for (const [x, y, r] of [[-0.8, -6.6, 0.35], [0.4, -7.0, 0.3], [-2.0, -6.2, 0.28], [1.4, -6.7, 0.24], [-0.2, -6.0, 0.2]]) { circ(c, x * s, y * s, r * s); c.fillStyle = dk; c.fill(); }
-      c.save(); c.translate(HB.x, HB.y); c.rotate(this.head); this.drawHead(c); c.restore();
-      this.leg(c, this.ph, col, false);
-      this.armDraw(c, col, 0);
-      c.restore();
+    draw(context) {
+      const sizePx = this.sizePx, green = '#46b04a', darkGreen = '#2f8a3a', bellyColor = '#d6ee8a';
+      context.save(); context.translate(this.x, groundY); context.scale(this.direction, 1);
+      context.lineJoin = 'round'; context.lineCap = 'round';
+      this.drawLeg(context, this.walkPhase + Math.PI, darkGreen, true);
+      const tailSwingPx = Math.sin(elapsedSeconds * 2.2) * 0.5 * sizePx;
+      context.beginPath(); context.moveTo(-1.0 * sizePx, -6.3 * sizePx); context.quadraticCurveTo(-4.8 * sizePx, -6.9 * sizePx, -8.8 * sizePx, -4.6 * sizePx + tailSwingPx); context.quadraticCurveTo(-4.8 * sizePx, -4.9 * sizePx, -0.8 * sizePx, -3.9 * sizePx); context.closePath(); fillAndOutline(context, green);
+      this.drawArm(context, darkGreen, 1.5);
+      const headBase = this.headBasePoint();
+      context.beginPath(); context.moveTo(1.0 * sizePx, -7.0 * sizePx); context.lineTo(headBase.x - 0.3 * sizePx, headBase.y - 1.0 * sizePx); context.lineTo(headBase.x + 0.5 * sizePx, headBase.y + 0.5 * sizePx); context.lineTo(2.6 * sizePx, -4.6 * sizePx); context.closePath(); fillAndOutline(context, green);
+      traceEllipse(context, 0.4 * sizePx, -5.3 * sizePx, 2.9 * sizePx, 2.0 * sizePx, -0.22); fillAndOutline(context, green);
+      traceEllipse(context, 1.2 * sizePx, -4.6 * sizePx, 1.9 * sizePx, 0.95 * sizePx, -0.35); context.fillStyle = bellyColor; context.fill();
+      for (const [x, y, radius] of [[-0.8, -6.6, 0.35], [0.4, -7.0, 0.3], [-2.0, -6.2, 0.28], [1.4, -6.7, 0.24], [-0.2, -6.0, 0.2]]) { traceCircle(context, x * sizePx, y * sizePx, radius * sizePx); context.fillStyle = darkGreen; context.fill(); }
+      context.save(); context.translate(headBase.x, headBase.y); context.rotate(this.headAngleRadians); this.drawHead(context); context.restore();
+      this.drawLeg(context, this.walkPhase, green, false);
+      this.drawArm(context, green, 0);
+      context.restore();
     }
   }
 
   // ---------- farfalle e lucciole ----------
-  const flyers = [0, 1, 2].map((i) => ({ i, ph: rand(0, TAU), w: rand(0.7, 1.1), cyc: rand(0, 10), col: pick([['#ff8ad8', '#ffd23f'], ['#6fd3ff', '#2f6fe0'], ['#ffb347', '#ff6f3c']]) }));
-  function drawButterflies(c) {
+  const butterflies = [0, 1, 2].map((index) => ({ index, phase: randomBetween(0, TAU), angularSpeed: randomBetween(0.7, 1.1), cycleOffset: randomBetween(0, 10), wingColors: randomItem([['#ff8ad8', '#ffd23f'], ['#6fd3ff', '#2f6fe0'], ['#ffb347', '#ff6f3c']]) }));
+  function drawButterflies(context) {
     if (!letters.length) return;
-    for (const b of flyers) {
-      const L = letters[b.i % letters.length], top = L.top();
-      const cyc = (T * 0.1 + b.cyc / 10) % 1;
-      const sit = cyc > 0.72;
-      const R = U * 9;
-      const x = sit ? top.x + (b.i - 1) * U * 3 : top.x + Math.cos(T * b.w + b.ph) * R * 1.4;
-      const y = sit ? top.y - U * 0.8 : top.y - R * 0.9 + Math.sin(T * b.w * 1.7 + b.ph) * R * 0.6;
-      const fl = sit ? 0.5 + 0.5 * Math.abs(Math.sin(T * 3)) : Math.abs(Math.cos(T * 16 + b.ph));
-      c.save(); c.translate(x, y);
+    for (const butterfly of butterflies) {
+      const letter = letters[butterfly.index % letters.length], top = letter.topPoint();
+      const cycle = (elapsedSeconds * 0.1 + butterfly.cycleOffset / 10) % 1;
+      const isSitting = cycle > 0.72;
+      const orbitRadiusPx = unitPx * 9;
+      const x = isSitting ? top.x + (butterfly.index - 1) * unitPx * 3 : top.x + Math.cos(elapsedSeconds * butterfly.angularSpeed + butterfly.phase) * orbitRadiusPx * 1.4;
+      const y = isSitting ? top.y - unitPx * 0.8 : top.y - orbitRadiusPx * 0.9 + Math.sin(elapsedSeconds * butterfly.angularSpeed * 1.7 + butterfly.phase) * orbitRadiusPx * 0.6;
+      const wingOpening = isSitting ? 0.5 + 0.5 * Math.abs(Math.sin(elapsedSeconds * 3)) : Math.abs(Math.cos(elapsedSeconds * 16 + butterfly.phase));
+      context.save(); context.translate(x, y);
       for (const side of [-1, 1]) {
-        c.save(); c.scale(side * fl, 1);
-        ell(c, U * 1.1, -U * 0.7, U * 1.2, U * 0.9, -0.4); fs(c, b.col[0], U * 0.25);
-        ell(c, U * 0.9, U * 0.6, U * 0.8, U * 0.6, 0.4); fs(c, b.col[1], U * 0.25);
-        c.restore();
+        context.save(); context.scale(side * wingOpening, 1);
+        traceEllipse(context, unitPx * 1.1, -unitPx * 0.7, unitPx * 1.2, unitPx * 0.9, -0.4); fillAndOutline(context, butterfly.wingColors[0], unitPx * 0.25);
+        traceEllipse(context, unitPx * 0.9, unitPx * 0.6, unitPx * 0.8, unitPx * 0.6, 0.4); fillAndOutline(context, butterfly.wingColors[1], unitPx * 0.25);
+        context.restore();
       }
-      ell(c, 0, 0, U * 0.3, U * 1.0); c.fillStyle = OUT; c.fill();
-      c.restore();
+      traceEllipse(context, 0, 0, unitPx * 0.3, unitPx * 1.0); context.fillStyle = OUTLINE_COLOR; context.fill();
+      context.restore();
     }
   }
-  const bugs = Array.from({ length: 16 }, () => ({ x: Math.random(), y: Math.random(), ph: rand(0, TAU), f: rand(0.3, 0.8) }));
-  function drawFireflies(c) {
-    for (const f of bugs) {
-      const x = f.x * W + Math.sin(T * f.f + f.ph) * U * 8, y = GY * (0.25 + f.y * 0.75) + Math.cos(T * f.f * 1.3 + f.ph) * U * 5;
-      const a = 0.35 + 0.65 * Math.max(0, Math.sin(T * 2 + f.ph * 3));
-      const g = c.createRadialGradient(x, y, 0, x, y, U * 2.5);
-      g.addColorStop(0, `rgba(255,245,150,${a})`); g.addColorStop(1, 'rgba(255,245,150,0)');
-      c.fillStyle = g; c.fillRect(x - U * 2.5, y - U * 2.5, U * 5, U * 5);
+  const fireflies = Array.from({ length: 16 }, () => ({ x: Math.random(), y: Math.random(), phase: randomBetween(0, TAU), frequency: randomBetween(0.3, 0.8) }));
+  function drawFireflies(context) {
+    for (const firefly of fireflies) {
+      const x = firefly.x * sceneWidthPx + Math.sin(elapsedSeconds * firefly.frequency + firefly.phase) * unitPx * 8, y = groundY * (0.25 + firefly.y * 0.75) + Math.cos(elapsedSeconds * firefly.frequency * 1.3 + firefly.phase) * unitPx * 5;
+      const brightness = 0.35 + 0.65 * Math.max(0, Math.sin(elapsedSeconds * 2 + firefly.phase * 3));
+      const glow = context.createRadialGradient(x, y, 0, x, y, unitPx * 2.5);
+      glow.addColorStop(0, `rgba(255,245,150,${brightness})`); glow.addColorStop(1, 'rgba(255,245,150,0)');
+      context.fillStyle = glow; context.fillRect(x - unitPx * 2.5, y - unitPx * 2.5, unitPx * 5, unitPx * 5);
     }
   }
 
   // ---------- sfondo ----------
-  let deco = null;
-  function makeDeco() {
-    const TH = Math.min(H, W * 1.05);
-    const trees = (W < 600 ? [0.06, 0.5, 0.94] : [0.04, 0.2, 0.5, 0.8, 0.97]).map((f) => ({ x: W * f + rand(-W * 0.015, W * 0.015), h: TH * (f === 0.5 ? rand(0.34, 0.4) : rand(0.46, 0.62)), lean: rand(-0.1, 0.1) * TH, ph: rand(0, TAU) }));
-    const vines = [0.12, 0.31, 0.66, 0.88].map((f) => ({ x: W * f, len: H * rand(0.1, 0.26), ph: rand(0, TAU) }));
-    const grass = [];
-    for (let x = 0; x < W + 20; x += U * 1.6) grass.push({ x, h: rand(U * 1.5, U * 3.5), ph: rand(0, TAU) });
-    const flowers = Array.from({ length: Math.round(W / 55) }, () => ({ x: rand(0, W), y: rand(GY + U * 4, H - U * 2), c: pick(['#ff5fa2', '#ffd23f', '#ffffff', '#ff7a3d', '#b48bff']), r: rand(U * 0.6, U * 1.1) }));
-    const stars = Array.from({ length: 90 }, () => ({ x: rand(0, W), y: rand(0, GY * 0.75), r: rand(0.6, 1.8), ph: rand(0, TAU) }));
-    const clouds = [0, 1, 2, 3].map(() => ({ x: rand(0, W), y: rand(H * 0.08, H * 0.3), s: rand(0.7, 1.3) * U * 5, v: rand(1.5, 4) * U }));
-    deco = { trees, vines, grass, flowers, stars, clouds };
+  let decor = null;
+  function makeDecor() {
+    const treeScalePx = Math.min(sceneHeightPx, sceneWidthPx * 1.05);
+    const trees = (sceneWidthPx < 600 ? [0.06, 0.5, 0.94] : [0.04, 0.2, 0.5, 0.8, 0.97]).map((fraction) => ({ x: sceneWidthPx * fraction + randomBetween(-sceneWidthPx * 0.015, sceneWidthPx * 0.015), height: treeScalePx * (fraction === 0.5 ? randomBetween(0.34, 0.4) : randomBetween(0.46, 0.62)), leanPx: randomBetween(-0.1, 0.1) * treeScalePx, phase: randomBetween(0, TAU) }));
+    const vines = [0.12, 0.31, 0.66, 0.88].map((fraction) => ({ x: sceneWidthPx * fraction, length: sceneHeightPx * randomBetween(0.1, 0.26), phase: randomBetween(0, TAU) }));
+    const grassBlades = [];
+    for (let x = 0; x < sceneWidthPx + 20; x += unitPx * 1.6) grassBlades.push({ x, height: randomBetween(unitPx * 1.5, unitPx * 3.5), phase: randomBetween(0, TAU) });
+    const flowers = Array.from({ length: Math.round(sceneWidthPx / 55) }, () => ({ x: randomBetween(0, sceneWidthPx), y: randomBetween(groundY + unitPx * 4, sceneHeightPx - unitPx * 2), color: randomItem(['#ff5fa2', '#ffd23f', '#ffffff', '#ff7a3d', '#b48bff']), radius: randomBetween(unitPx * 0.6, unitPx * 1.1) }));
+    const stars = Array.from({ length: 90 }, () => ({ x: randomBetween(0, sceneWidthPx), y: randomBetween(0, groundY * 0.75), radius: randomBetween(0.6, 1.8), phase: randomBetween(0, TAU) }));
+    const clouds = [0, 1, 2, 3].map(() => ({ x: randomBetween(0, sceneWidthPx), y: randomBetween(sceneHeightPx * 0.08, sceneHeightPx * 0.3), sizePx: randomBetween(0.7, 1.3) * unitPx * 5, speedPxPerSecond: randomBetween(1.5, 4) * unitPx }));
+    decor = { trees, vines, grassBlades, flowers, stars, clouds };
   }
-  function palm(c, tr, N) {
-    const bx = tr.x, by = GY + U, tx = tr.x + tr.lean + Math.sin(T * 0.8 + tr.ph) * U * 0.6, ty = GY - tr.h;
-    const cx = bx + tr.lean * 0.15, cy = GY - tr.h * 0.5;
-    const trunk = N ? '#6b4a2e' : '#b07a43';
+  function drawPalm(context, tree, isNightSky) {
+    const baseX = tree.x, baseY = groundY + unitPx, topX = tree.x + tree.leanPx + Math.sin(elapsedSeconds * 0.8 + tree.phase) * unitPx * 0.6, topY = groundY - tree.height;
+    const controlX = baseX + tree.leanPx * 0.15, controlY = groundY - tree.height * 0.5;
+    const trunkColor = isNightSky ? '#6b4a2e' : '#b07a43';
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < 14; i++) {
-        const a = quad(bx, by, cx, cy, tx, ty, i / 14), b = quad(bx, by, cx, cy, tx, ty, (i + 1) / 14);
-        c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]);
-        c.lineCap = 'round';
-        c.lineWidth = lerp(U * 3.2, U * 1.6, i / 14) + (pass ? 0 : U * 0.85);
-        c.strokeStyle = pass ? trunk : OUT; c.stroke();
+        const segmentStart = pointOnQuadraticCurve(baseX, baseY, controlX, controlY, topX, topY, i / 14), segmentEnd = pointOnQuadraticCurve(baseX, baseY, controlX, controlY, topX, topY, (i + 1) / 14);
+        context.beginPath(); context.moveTo(segmentStart[0], segmentStart[1]); context.lineTo(segmentEnd[0], segmentEnd[1]);
+        context.lineCap = 'round';
+        context.lineWidth = lerp(unitPx * 3.2, unitPx * 1.6, i / 14) + (pass ? 0 : unitPx * 0.85);
+        context.strokeStyle = pass ? trunkColor : OUTLINE_COLOR; context.stroke();
       }
     }
-    c.strokeStyle = N ? '#4a321e' : '#8a5a2c'; c.lineWidth = U * 0.3;
+    context.strokeStyle = isNightSky ? '#4a321e' : '#8a5a2c'; context.lineWidth = unitPx * 0.3;
     for (let i = 1; i < 12; i++) {
-      const p = quad(bx, by, cx, cy, tx, ty, i / 12), w = lerp(U * 1.5, U * 0.8, i / 12);
-      c.beginPath(); c.moveTo(p[0] - w, p[1]); c.lineTo(p[0] + w, p[1] + U * 0.4); c.stroke();
+      const ringPoint = pointOnQuadraticCurve(baseX, baseY, controlX, controlY, topX, topY, i / 12), ringHalfWidth = lerp(unitPx * 1.5, unitPx * 0.8, i / 12);
+      context.beginPath(); context.moveTo(ringPoint[0] - ringHalfWidth, ringPoint[1]); context.lineTo(ringPoint[0] + ringHalfWidth, ringPoint[1] + unitPx * 0.4); context.stroke();
     }
-    const leaf = N ? '#1f6a3a' : '#2fae4f', rib = N ? '#164f2b' : '#1f7a3a', n = 7;
-    for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.5 + Math.sin(T * 1.3 + tr.ph + i) * 0.06;
-      const len = tr.h * 0.4 * (i === 0 || i === n - 1 ? 0.8 : 1);
-      const ex = tx + Math.cos(a) * len, ey = ty + Math.sin(a) * len * 0.45 + len * 0.38;
-      const c1x = tx + Math.cos(a) * len * 0.55, c1y = ty + Math.sin(a) * len * 0.6 - len * 0.1;
-      const dx = c1x - tx, dy = c1y - ty, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, w = len * 0.17;
-      c.beginPath(); c.moveTo(tx, ty);
-      c.quadraticCurveTo(c1x + nx * w, c1y + ny * w, ex, ey);
-      c.quadraticCurveTo(c1x - nx * w, c1y - ny * w, tx, ty);
-      fs(c, leaf, U * 0.35);
-      c.beginPath(); c.moveTo(tx, ty); c.quadraticCurveTo(c1x, c1y, ex, ey); c.strokeStyle = rib; c.lineWidth = U * 0.3; c.stroke();
+    const frondColor = isNightSky ? '#1f6a3a' : '#2fae4f', ribColor = isNightSky ? '#164f2b' : '#1f7a3a', frondCount = 7;
+    for (let i = 0; i < frondCount; i++) {
+      const frondAngleRadians = -Math.PI / 2 + (i - (frondCount - 1) / 2) * 0.5 + Math.sin(elapsedSeconds * 1.3 + tree.phase + i) * 0.06;
+      const frondLength = tree.height * 0.4 * (i === 0 || i === frondCount - 1 ? 0.8 : 1);
+      const frondTipX = topX + Math.cos(frondAngleRadians) * frondLength, frondTipY = topY + Math.sin(frondAngleRadians) * frondLength * 0.45 + frondLength * 0.38;
+      const frondControlX = topX + Math.cos(frondAngleRadians) * frondLength * 0.55, frondControlY = topY + Math.sin(frondAngleRadians) * frondLength * 0.6 - frondLength * 0.1;
+      const dx = frondControlX - topX, dy = frondControlY - topY, controlDistance = Math.hypot(dx, dy) || 1, normalX = -dy / controlDistance, normalY = dx / controlDistance, frondHalfWidth = frondLength * 0.17;
+      context.beginPath(); context.moveTo(topX, topY);
+      context.quadraticCurveTo(frondControlX + normalX * frondHalfWidth, frondControlY + normalY * frondHalfWidth, frondTipX, frondTipY);
+      context.quadraticCurveTo(frondControlX - normalX * frondHalfWidth, frondControlY - normalY * frondHalfWidth, topX, topY);
+      fillAndOutline(context, frondColor, unitPx * 0.35);
+      context.beginPath(); context.moveTo(topX, topY); context.quadraticCurveTo(frondControlX, frondControlY, frondTipX, frondTipY); context.strokeStyle = ribColor; context.lineWidth = unitPx * 0.3; context.stroke();
     }
-    for (const [ox, oy] of [[-1.2, 0.9], [0.9, 1.1], [0, 1.6]]) { circ(c, tx + ox * U, ty + oy * U, U * 1.1); fs(c, N ? '#5a3b22' : '#7a4a1f', U * 0.3); }
+    for (const [offsetX, offsetY] of [[-1.2, 0.9], [0.9, 1.1], [0, 1.6]]) { traceCircle(context, topX + offsetX * unitPx, topY + offsetY * unitPx, unitPx * 1.1); fillAndOutline(context, isNightSky ? '#5a3b22' : '#7a4a1f', unitPx * 0.3); }
   }
-  function drawBg(c, dt) {
-    const N = isNight();
-    const g = c.createLinearGradient(0, 0, 0, GY);
-    if (N) { g.addColorStop(0, '#071027'); g.addColorStop(0.6, '#16305e'); g.addColorStop(1, '#2a4d7c'); }
-    else { g.addColorStop(0, '#45bdfc'); g.addColorStop(0.6, '#9be4ff'); g.addColorStop(1, '#fff1b0'); }
-    c.fillStyle = g; c.fillRect(0, 0, W, GY + 2);
-    const sx = W * 0.84, sy = H * 0.15, sr = U * 6.5;
-    if (N) {
-      for (const st of deco.stars) { c.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(T * 1.4 + st.ph)); circ(c, st.x, st.y, st.r); c.fillStyle = '#ffffff'; c.fill(); }
-      c.globalAlpha = 1;
-      circ(c, sx, sy, sr); fs(c, '#fff3c4', U * 0.4);
-      for (const [ox, oy, r] of [[-0.3, -0.2, 0.18], [0.25, 0.25, 0.12], [0.1, -0.4, 0.08]]) { circ(c, sx + ox * sr, sy + oy * sr, r * sr); c.fillStyle = '#efdc9e'; c.fill(); }
+  function drawBackground(context, deltaSeconds) {
+    const isNightSky = isNight();
+    const skyGradient = context.createLinearGradient(0, 0, 0, groundY);
+    if (isNightSky) { skyGradient.addColorStop(0, '#071027'); skyGradient.addColorStop(0.6, '#16305e'); skyGradient.addColorStop(1, '#2a4d7c'); }
+    else { skyGradient.addColorStop(0, '#45bdfc'); skyGradient.addColorStop(0.6, '#9be4ff'); skyGradient.addColorStop(1, '#fff1b0'); }
+    context.fillStyle = skyGradient; context.fillRect(0, 0, sceneWidthPx, groundY + 2);
+    const sunX = sceneWidthPx * 0.84, sunY = sceneHeightPx * 0.15, sunRadius = unitPx * 6.5;
+    if (isNightSky) {
+      for (const star of decor.stars) { context.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(elapsedSeconds * 1.4 + star.phase)); traceCircle(context, star.x, star.y, star.radius); context.fillStyle = '#ffffff'; context.fill(); }
+      context.globalAlpha = 1;
+      traceCircle(context, sunX, sunY, sunRadius); fillAndOutline(context, '#fff3c4', unitPx * 0.4);
+      for (const [offsetX, offsetY, radius] of [[-0.3, -0.2, 0.18], [0.25, 0.25, 0.12], [0.1, -0.4, 0.08]]) { traceCircle(context, sunX + offsetX * sunRadius, sunY + offsetY * sunRadius, radius * sunRadius); context.fillStyle = '#efdc9e'; context.fill(); }
     } else {
-      c.save(); c.translate(sx, sy); c.rotate(T * 0.15);
-      for (let i = 0; i < 12; i++) { c.rotate(TAU / 12); c.beginPath(); c.moveTo(sr * 1.15, -U * 0.9); c.lineTo(sr * 1.75, 0); c.lineTo(sr * 1.15, U * 0.9); c.closePath(); c.fillStyle = '#ffcf3a'; c.fill(); }
-      c.restore();
-      circ(c, sx, sy, sr); fs(c, '#ffe45c', U * 0.45);
-      circ(c, sx - sr * 0.32, sy - sr * 0.12, sr * 0.09); c.fillStyle = OUT; c.fill();
-      circ(c, sx + sr * 0.32, sy - sr * 0.12, sr * 0.09); c.fill();
-      c.beginPath(); c.arc(sx, sy + sr * 0.1, sr * 0.38, 0.15 * Math.PI, 0.85 * Math.PI); c.strokeStyle = OUT; c.lineWidth = U * 0.45; c.stroke();
+      context.save(); context.translate(sunX, sunY); context.rotate(elapsedSeconds * 0.15);
+      for (let i = 0; i < 12; i++) { context.rotate(TAU / 12); context.beginPath(); context.moveTo(sunRadius * 1.15, -unitPx * 0.9); context.lineTo(sunRadius * 1.75, 0); context.lineTo(sunRadius * 1.15, unitPx * 0.9); context.closePath(); context.fillStyle = '#ffcf3a'; context.fill(); }
+      context.restore();
+      traceCircle(context, sunX, sunY, sunRadius); fillAndOutline(context, '#ffe45c', unitPx * 0.45);
+      traceCircle(context, sunX - sunRadius * 0.32, sunY - sunRadius * 0.12, sunRadius * 0.09); context.fillStyle = OUTLINE_COLOR; context.fill();
+      traceCircle(context, sunX + sunRadius * 0.32, sunY - sunRadius * 0.12, sunRadius * 0.09); context.fill();
+      context.beginPath(); context.arc(sunX, sunY + sunRadius * 0.1, sunRadius * 0.38, 0.15 * Math.PI, 0.85 * Math.PI); context.strokeStyle = OUTLINE_COLOR; context.lineWidth = unitPx * 0.45; context.stroke();
     }
-    for (const cl of deco.clouds) {
-      cl.x += cl.v * dt;
-      if (cl.x - cl.s * 4 > W) cl.x = -cl.s * 4;
-      c.globalAlpha = N ? 0.22 : 0.92;
-      c.fillStyle = '#ffffff';
-      for (const [ox, oy, r] of [[0, 0, 1], [1.1, 0.2, 0.8], [-1.1, 0.25, 0.75], [0.5, -0.5, 0.8], [-0.5, -0.35, 0.7]]) { circ(c, cl.x + ox * cl.s, cl.y + oy * cl.s, r * cl.s); c.fill(); }
-      c.globalAlpha = 1;
+    for (const cloud of decor.clouds) {
+      cloud.x += cloud.speedPxPerSecond * deltaSeconds;
+      if (cloud.x - cloud.sizePx * 4 > sceneWidthPx) cloud.x = -cloud.sizePx * 4;
+      context.globalAlpha = isNightSky ? 0.22 : 0.92;
+      context.fillStyle = '#ffffff';
+      for (const [offsetX, offsetY, radius] of [[0, 0, 1], [1.1, 0.2, 0.8], [-1.1, 0.25, 0.75], [0.5, -0.5, 0.8], [-0.5, -0.35, 0.7]]) { traceCircle(context, cloud.x + offsetX * cloud.sizePx, cloud.y + offsetY * cloud.sizePx, radius * cloud.sizePx); context.fill(); }
+      context.globalAlpha = 1;
     }
-    const hill = (base, amp, f, ph, col) => {
-      c.beginPath(); c.moveTo(0, GY + 2);
-      for (let x = 0; x <= W + 10; x += 10) c.lineTo(x, GY - base - Math.sin((x / W) * TAU * f + ph) * amp - Math.sin((x / W) * TAU * f * 2.7) * amp * 0.35);
-      c.lineTo(W, GY + 2); c.closePath(); c.fillStyle = col; c.fill();
+    const drawHill = (baseHeight, amplitude, frequency, phase, color) => {
+      context.beginPath(); context.moveTo(0, groundY + 2);
+      for (let x = 0; x <= sceneWidthPx + 10; x += 10) context.lineTo(x, groundY - baseHeight - Math.sin((x / sceneWidthPx) * TAU * frequency + phase) * amplitude - Math.sin((x / sceneWidthPx) * TAU * frequency * 2.7) * amplitude * 0.35);
+      context.lineTo(sceneWidthPx, groundY + 2); context.closePath(); context.fillStyle = color; context.fill();
     };
-    hill(H * 0.17, H * 0.05, 1.3, 0.7, N ? '#1c3b4f' : '#9bd98a');
-    hill(H * 0.08, H * 0.04, 2.1, 2.2, N ? '#183f35' : '#62bd5c');
-    for (const tr of deco.trees) palm(c, tr, N);
-    for (const v of deco.vines) {
-      const sway = Math.sin(T * 1.1 + v.ph) * U * 1.2;
-      c.lineCap = 'round';
-      c.beginPath(); c.moveTo(v.x, -5); c.quadraticCurveTo(v.x - sway, v.len * 0.5, v.x + sway, v.len);
-      c.strokeStyle = OUT; c.lineWidth = U * 1.1; c.stroke();
-      c.strokeStyle = N ? '#2d6a2c' : '#3f8f3a'; c.lineWidth = U * 0.6; c.stroke();
-      for (let k = 1; k < 6; k++) {
-        const [lx, ly] = quad(v.x, -5, v.x - sway, v.len * 0.5, v.x + sway, v.len, k / 6);
-        ell(c, lx + (k % 2 ? U * 1.3 : -U * 1.3), ly, U * 1.4, U * 0.55, k % 2 ? 0.5 : -0.5); fs(c, N ? '#2f7a36' : '#55c24a', U * 0.25);
+    drawHill(sceneHeightPx * 0.17, sceneHeightPx * 0.05, 1.3, 0.7, isNightSky ? '#1c3b4f' : '#9bd98a');
+    drawHill(sceneHeightPx * 0.08, sceneHeightPx * 0.04, 2.1, 2.2, isNightSky ? '#183f35' : '#62bd5c');
+    for (const tree of decor.trees) drawPalm(context, tree, isNightSky);
+    for (const vine of decor.vines) {
+      const swayPx = Math.sin(elapsedSeconds * 1.1 + vine.phase) * unitPx * 1.2;
+      context.lineCap = 'round';
+      context.beginPath(); context.moveTo(vine.x, -5); context.quadraticCurveTo(vine.x - swayPx, vine.length * 0.5, vine.x + swayPx, vine.length);
+      context.strokeStyle = OUTLINE_COLOR; context.lineWidth = unitPx * 1.1; context.stroke();
+      context.strokeStyle = isNightSky ? '#2d6a2c' : '#3f8f3a'; context.lineWidth = unitPx * 0.6; context.stroke();
+      for (let leafIndex = 1; leafIndex < 6; leafIndex++) {
+        const [leafX, leafY] = pointOnQuadraticCurve(vine.x, -5, vine.x - swayPx, vine.length * 0.5, vine.x + swayPx, vine.length, leafIndex / 6);
+        traceEllipse(context, leafX + (leafIndex % 2 ? unitPx * 1.3 : -unitPx * 1.3), leafY, unitPx * 1.4, unitPx * 0.55, leafIndex % 2 ? 0.5 : -0.5); fillAndOutline(context, isNightSky ? '#2f7a36' : '#55c24a', unitPx * 0.25);
       }
     }
-    const gg = c.createLinearGradient(0, GY, 0, H);
-    if (N) { gg.addColorStop(0, '#2b6a3a'); gg.addColorStop(1, '#173f25'); } else { gg.addColorStop(0, '#6fcf4f'); gg.addColorStop(1, '#3f9e3c'); }
-    c.fillStyle = gg; c.fillRect(0, GY, W, H - GY);
-    c.strokeStyle = OUT; c.lineWidth = U * 0.4;
-    c.beginPath(); c.moveTo(0, GY); c.lineTo(W, GY); c.stroke();
-    c.fillStyle = N ? '#3a8a49' : '#4fb63f';
-    for (const b of deco.grass) {
-      const sw = Math.sin(T * 2 + b.ph) * U * 0.6;
-      c.beginPath(); c.moveTo(b.x - U * 0.7, GY + 1); c.lineTo(b.x + sw, GY - b.h); c.lineTo(b.x + U * 0.7, GY + 1); c.closePath(); c.fill();
+    const groundGradient = context.createLinearGradient(0, groundY, 0, sceneHeightPx);
+    if (isNightSky) { groundGradient.addColorStop(0, '#2b6a3a'); groundGradient.addColorStop(1, '#173f25'); } else { groundGradient.addColorStop(0, '#6fcf4f'); groundGradient.addColorStop(1, '#3f9e3c'); }
+    context.fillStyle = groundGradient; context.fillRect(0, groundY, sceneWidthPx, sceneHeightPx - groundY);
+    context.strokeStyle = OUTLINE_COLOR; context.lineWidth = unitPx * 0.4;
+    context.beginPath(); context.moveTo(0, groundY); context.lineTo(sceneWidthPx, groundY); context.stroke();
+    context.fillStyle = isNightSky ? '#3a8a49' : '#4fb63f';
+    for (const blade of decor.grassBlades) {
+      const swayPx = Math.sin(elapsedSeconds * 2 + blade.phase) * unitPx * 0.6;
+      context.beginPath(); context.moveTo(blade.x - unitPx * 0.7, groundY + 1); context.lineTo(blade.x + swayPx, groundY - blade.height); context.lineTo(blade.x + unitPx * 0.7, groundY + 1); context.closePath(); context.fill();
     }
-    for (const f of deco.flowers) {
-      for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU; circ(c, f.x + Math.cos(a) * f.r, f.y + Math.sin(a) * f.r, f.r * 0.75); c.fillStyle = f.c; c.fill(); }
-      circ(c, f.x, f.y, f.r * 0.55); c.fillStyle = '#ffb000'; c.fill();
+    for (const flower of decor.flowers) {
+      for (let petalIndex = 0; petalIndex < 5; petalIndex++) { const petalAngleRadians = (petalIndex / 5) * TAU; traceCircle(context, flower.x + Math.cos(petalAngleRadians) * flower.radius, flower.y + Math.sin(petalAngleRadians) * flower.radius, flower.radius * 0.75); context.fillStyle = flower.color; context.fill(); }
+      traceCircle(context, flower.x, flower.y, flower.radius * 0.55); context.fillStyle = '#ffb000'; context.fill();
     }
-    for (const [x, dir] of [[0, 1], [W, -1]]) {
-      for (const [ox, oy, r] of [[0.2, 0.02, 9], [1.2, 0.05, 7], [0.6, 0.0, 8]]) { circ(c, x + dir * ox * U * 10, H - oy * H + U * 3, r * U); fs(c, N ? '#1d5530' : '#2f9a45', U * 0.4); }
+    for (const [edgeX, direction] of [[0, 1], [sceneWidthPx, -1]]) {
+      for (const [offsetX, offsetY, radius] of [[0.2, 0.02, 9], [1.2, 0.05, 7], [0.6, 0.0, 8]]) { traceCircle(context, edgeX + direction * offsetX * unitPx * 10, sceneHeightPx - offsetY * sceneHeightPx + unitPx * 3, radius * unitPx); fillAndOutline(context, isNightSky ? '#1d5530' : '#2f9a45', unitPx * 0.4); }
     }
   }
 
   // ---------- regia ----------
   const actors = [];
-  let nextSmall = 1.2, nextDino = REDUCE ? Infinity : 9, dino = null, bag = [];
-  const SMALL = [Parrot, Monkey, Frog, Snake, Elephant, Ptero];
-  function spawnSmall() {
-    if (actors.filter((a) => !a.big).length >= 2) return;
-    if (!bag.length) bag = shuffle(SMALL.slice());
-    const Cls = bag.pop();
-    if (actors.some((a) => a instanceof Cls)) return;
-    if (Cls.needs) {
-      const free = freeLetters();
-      if (!free.length) return;
-      actors.push(new Cls(pick(free)));
-    } else actors.push(new Cls());
+  let secondsUntilSmallAnimal = FIRST_SMALL_ANIMAL_SECONDS, secondsUntilTRex = isReducedMotion ? Infinity : FIRST_TREX_SECONDS, currentTRex = null, smallAnimalBag = [];
+  const SMALL_ANIMAL_CLASSES = [Parrot, Monkey, Frog, Snake, Elephant, Pterodactyl];
+  function spawnSmallAnimal() {
+    if (actors.filter((actor) => !actor.isBig).length >= MAX_SMALL_ANIMALS) return;
+    if (!smallAnimalBag.length) smallAnimalBag = shuffle(SMALL_ANIMAL_CLASSES.slice());
+    const AnimalClass = smallAnimalBag.pop();
+    if (actors.some((actor) => actor instanceof AnimalClass)) return;
+    if (AnimalClass.needsLetter) {
+      const availableLetters = freeLetters();
+      if (!availableLetters.length) return;
+      actors.push(new AnimalClass(randomItem(availableLetters)));
+    } else actors.push(new AnimalClass());
   }
-  scene.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('a')) return;
-    const r = scene.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    for (const a of actors.slice().reverse()) if (a.hit && a.hit(x, y)) { a.poke(); return; }
-    for (let i = 0; i < 5; i++) part({ kind: 'leaf', x, y, vx: rand(-U * 18, U * 18), vy: rand(-U * 35, -U * 10), g: G * 0.08, life: 1.6, r: U * 1.2, rot: rand(0, TAU), vr: rand(-5, 5), color: pick(LEAF) });
+  scene.addEventListener('pointerdown', (event) => {
+    if (event.target.closest('a')) return;
+    const sceneRect = scene.getBoundingClientRect(), x = event.clientX - sceneRect.left, y = event.clientY - sceneRect.top;
+    for (const actor of actors.slice().reverse()) if (actor.isHitAt && actor.isHitAt(x, y)) { actor.onPoked(); return; }
+    for (let i = 0; i < 5; i++) addParticle({ kind: 'leaf', x, y, velocityX: randomBetween(-unitPx * 18, unitPx * 18), velocityY: randomBetween(-unitPx * 35, -unitPx * 10), gravity: gravityPxPerSecondSquared * 0.08, lifetimeSeconds: 1.6, radius: unitPx * 1.2, rotationRadians: randomBetween(0, TAU), spinRadiansPerSecond: randomBetween(-5, 5), color: randomItem(LEAF_COLORS) });
   });
 
-  function resize() {
-    W = scene.clientWidth; H = scene.clientHeight;
-    DPR = Math.min(2, window.devicePixelRatio || 1);
-    for (const cv of [bg, fg]) { cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
-    U = Math.min(W, H) / 100;
-    GY = Math.round(H - Math.max(120, H * (H > W * 1.3 ? 0.34 : 0.27)));
-    G = H * 3;
-    const n = Math.max(1, letters.length);
-    const size = clamp(Math.min(W / (n * (H > W * 1.3 ? 1.4 : 1.55)), H * 0.36), 96, 330);
-    letters.forEach((L, i) => L.layout((W * (i + 1)) / (n + 1), size));
-    signsBox.style.setProperty('--sign-max', Math.round((W / (n + 1)) * 0.95) + 'px');
-    makeDeco();
+  function layoutScene() {
+    sceneWidthPx = scene.clientWidth; sceneHeightPx = scene.clientHeight;
+    pixelRatio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
+    for (const canvas of [backgroundCanvas, foregroundCanvas]) { canvas.width = Math.round(sceneWidthPx * pixelRatio); canvas.height = Math.round(sceneHeightPx * pixelRatio); }
+    unitPx = Math.min(sceneWidthPx, sceneHeightPx) / UNITS_PER_SHORT_SIDE;
+    const isPortrait = sceneHeightPx > sceneWidthPx * PORTRAIT_ASPECT_RATIO;
+    groundY = Math.round(sceneHeightPx - Math.max(MIN_GROUND_DEPTH_PX, sceneHeightPx * (isPortrait ? GROUND_DEPTH_FRACTION_PORTRAIT : GROUND_DEPTH_FRACTION_LANDSCAPE)));
+    gravityPxPerSecondSquared = sceneHeightPx * GRAVITY_SCENE_HEIGHTS_PER_SECOND_SQUARED;
+    const letterCount = Math.max(1, letters.length);
+    const letterSizePx = clamp(Math.min(sceneWidthPx / (letterCount * (isPortrait ? 1.4 : 1.55)), sceneHeightPx * 0.36), LETTER_MIN_SIZE_PX, LETTER_MAX_SIZE_PX);
+    letters.forEach((letter, i) => letter.layout((sceneWidthPx * (i + 1)) / (letterCount + 1), letterSizePx));
+    signsBox.style.setProperty('--sign-max', Math.round((sceneWidthPx / (letterCount + 1)) * 0.95) + 'px');
+    makeDecor();
   }
 
-  function frame(now) {
-    let dt = Math.min(0.05, (now - last) / 1000) || 0.016;
-    last = now;
-    if (REDUCE) dt = 0;
-    T += dt;
-    if (!REDUCE) {
-      if (!dino) { nextSmall -= dt; if (nextSmall <= 0) { spawnSmall(); nextSmall = rand(2.5, 5); } }
-      nextDino -= dt;
-      if (nextDino <= 0 && !dino) {
-        const free = freeLetters();
-        if (free.length) {
-          actors.forEach((a) => a.flee && a.flee());
-          dino = new TRex(pick(free));
-          actors.unshift(dino);
-          nextDino = rand(22, 34);
-        } else nextDino = 2;
+  function drawFrame(nowMs) {
+    let deltaSeconds = Math.min(MAX_FRAME_SECONDS, (nowMs - lastFrameMs) / 1000) || FALLBACK_FRAME_SECONDS;
+    lastFrameMs = nowMs;
+    if (isReducedMotion) deltaSeconds = 0;
+    elapsedSeconds += deltaSeconds;
+    if (!isReducedMotion) {
+      if (!currentTRex) { secondsUntilSmallAnimal -= deltaSeconds; if (secondsUntilSmallAnimal <= 0) { spawnSmallAnimal(); secondsUntilSmallAnimal = randomBetween(SMALL_ANIMAL_MIN_INTERVAL_SECONDS, SMALL_ANIMAL_MAX_INTERVAL_SECONDS); } }
+      secondsUntilTRex -= deltaSeconds;
+      if (secondsUntilTRex <= 0 && !currentTRex) {
+        const availableLetters = freeLetters();
+        if (availableLetters.length) {
+          actors.forEach((actor) => actor.flee && actor.flee());
+          currentTRex = new TRex(randomItem(availableLetters));
+          actors.unshift(currentTRex);
+          secondsUntilTRex = randomBetween(TREX_MIN_INTERVAL_SECONDS, TREX_MAX_INTERVAL_SECONDS);
+        } else secondsUntilTRex = TREX_RETRY_SECONDS;
       }
     }
     for (let i = actors.length - 1; i >= 0; i--) {
-      if (!actors[i].update(dt)) {
-        const [a] = actors.splice(i, 1);
-        if (a === dino) dino = null;
-        if (a.cleanup) a.cleanup();
+      if (!actors[i].update(deltaSeconds)) {
+        const [finishedActor] = actors.splice(i, 1);
+        if (finishedActor === currentTRex) currentTRex = null;
+        if (finishedActor.cleanUp) finishedActor.cleanUp();
       }
     }
-    for (const L of letters) L.update(dt);
-    shakeAmp *= Math.exp(-7 * dt);
-    scene.style.transform = shakeAmp > 0.3 ? `translate(${((Math.random() - 0.5) * 2 * shakeAmp).toFixed(1)}px, ${((Math.random() - 0.5) * 2 * shakeAmp).toFixed(1)}px)` : '';
-    for (const L of letters) L.apply();
-    cb.setTransform(DPR, 0, 0, DPR, 0, 0);
-    drawBg(cb, dt);
-    cf.setTransform(DPR, 0, 0, DPR, 0, 0);
-    cf.clearRect(0, 0, W, H);
-    if (isNight()) drawFireflies(cf);
-    drawButterflies(cf);
-    for (const a of actors) a.draw(cf);
-    drawParts(cf, dt);
-    drawBubbles(cf, dt);
-    requestAnimationFrame(frame);
+    for (const letter of letters) letter.update(deltaSeconds);
+    screenShakePx *= Math.exp(-7 * deltaSeconds);
+    scene.style.transform = screenShakePx > 0.3 ? `translate(${((Math.random() - 0.5) * 2 * screenShakePx).toFixed(1)}px, ${((Math.random() - 0.5) * 2 * screenShakePx).toFixed(1)}px)` : '';
+    for (const letter of letters) letter.applyTransform();
+    backgroundContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    drawBackground(backgroundContext, deltaSeconds);
+    foregroundContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    foregroundContext.clearRect(0, 0, sceneWidthPx, sceneHeightPx);
+    if (isNight()) drawFireflies(foregroundContext);
+    drawButterflies(foregroundContext);
+    for (const actor of actors) actor.draw(foregroundContext);
+    drawParticles(foregroundContext, deltaSeconds);
+    drawBubbles(foregroundContext, deltaSeconds);
+    requestAnimationFrame(drawFrame);
   }
 
-  resize();
-  window.addEventListener('resize', resize);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
-  if (REDUCE && letters.length) {
+  layoutScene();
+  window.addEventListener('resize', layoutScene);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutScene);
+  if (isReducedMotion && letters.length) {
     // Movimento ridotto: una scena ferma, con un pappagallo e una rana sulle lettere.
-    const p = new Parrot(letters[0]); p.state = 'peck'; p.t = 0.3; actors.push(p);
-    if (letters[1]) { const f = new Frog(); f.state = 'sit'; f.i = f.plan.findIndex((s) => s.L === letters[1]); f.t = 1.2; f.fly = null; actors.push(f); }
+    const parrot = new Parrot(letters[0]); parrot.state = 'peck'; parrot.secondsInState = 0.3; actors.push(parrot);
+    if (letters[1]) { const frog = new Frog(); frog.state = 'sit'; frog.stepIndex = frog.hopPlan.findIndex((step) => step.letter === letters[1]); frog.secondsInState = 1.2; frog.fly = null; actors.push(frog); }
   }
-  requestAnimationFrame(frame);
+  requestAnimationFrame(drawFrame);
 })();
 
 </script>

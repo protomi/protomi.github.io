@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Manbassa: i capitoli</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233fae4f'/%3E%3Cpath d='M14 46c10-4 14-20 18-30 4 10 8 26 18 30' fill='none' stroke='%23fff' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style data-src="hub/hub.css">
+/* Pagina dello studente: i suoi capitoli come cartelli colorati in una radura.
+   Tema chiaro di giorno, scuro di notte, come la giungla. */
+:root {
+  --sky: #9be4ff;
+  --sky-2: #fff1b0;
+  --grass: #6fcf4f;
+  --ink: #2b1b3d;
+  --card: #ffffff;
+  --soft: #5b5170;
+  --accent: var(--student, #ff8a1f);
+  --font-fun: "Luckiest Guy", "Arial Black", Impact, system-ui, sans-serif;
+  --font-body: "Atkinson Hyperlegible", Verdana, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --sky: #0b1734; --sky-2: #2a4d7c; --grass: #2b6a3a; --card: #1f2a3a; --ink: #f4efe6; --soft: #b8b0c8; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --sky: #0b1734; --sky-2: #2a4d7c; --grass: #2b6a3a; --card: #1f2a3a; --ink: #f4efe6; --soft: #b8b0c8; color-scheme: dark; }
+
+html { min-height: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font-body);
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--sky) 0%, var(--sky-2) 72%, var(--grass) 72.2%, var(--grass) 100%);
+  background-attachment: fixed;
+}
+.top { display: flex; align-items: center; gap: 16px; padding: 20px 16px 0; max-width: 960px; margin: 0 auto; }
+.back {
+  display: grid; place-items: center;
+  width: 48px; height: 48px; flex: none;
+  border-radius: 14px;
+  border: 3px solid #2b1b3d;
+  background: #ffffff;
+  color: #2b1b3d;
+  box-shadow: 0 4px 0 #2b1b3d;
+}
+.back svg { width: 26px; height: 26px; }
+.who { display: flex; align-items: center; gap: 14px; }
+.big-letter {
+  font-family: var(--font-fun);
+  font-size: clamp(64px, 14vmin, 120px);
+  line-height: 1;
+  color: var(--accent);
+  -webkit-text-stroke: 0.05em #2b1b3d;
+  paint-order: stroke fill;
+  text-shadow: 0.04em 0.06em 0 #2b1b3d;
+  animation: bob 3s ease-in-out infinite;
+}
+.who h1 { margin: 0; font-family: var(--font-fun); font-weight: 400; font-size: clamp(30px, 6vmin, 56px); color: #ffffff; -webkit-text-stroke: 0.06em #2b1b3d; paint-order: stroke fill; text-shadow: 0 0.07em 0 #2b1b3d; }
+main { max-width: 960px; margin: 0 auto; padding: 8px 16px 48px; }
+.lead { font-size: 1.15rem; font-weight: 700; margin: 8px 0 18px; }
+.chapters { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 18px; }
+.chapter a {
+  display: flex; flex-direction: column; gap: 8px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 18px 18px 16px;
+  border: 3px solid #2b1b3d;
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: 0 6px 0 #2b1b3d;
+  border-top: 14px solid var(--c, var(--accent));
+  transition: transform 0.15s ease;
+}
+.chapter a:hover, .chapter a:focus-visible { transform: translateY(-4px) rotate(-1deg); outline: none; }
+.chapter a:focus-visible { box-shadow: 0 6px 0 #2b1b3d, 0 0 0 4px #ffffff, 0 0 0 7px #2b1b3d; }
+.chapter .name { font-family: var(--font-fun); font-size: 1.7rem; letter-spacing: 0.02em; line-height: 1.05; }
+.chapter .title { font-weight: 700; }
+.chapter .blurb { color: var(--soft); }
+.play-card {
+  display: flex; flex-direction: column; gap: 6px;
+  margin: 8px 0 26px;
+  padding: 22px 24px;
+  border: 4px solid #2b1b3d;
+  border-radius: 22px;
+  background: radial-gradient(circle at 85% 20%, #ffe28a 0 12%, transparent 13%), linear-gradient(135deg, #2f7a3b, #4fa34a 60%, #8bc34a);
+  color: #ffffff;
+  text-decoration: none;
+  box-shadow: 0 8px 0 #2b1b3d;
+  transition: transform 0.15s ease;
+}
+.play-card:hover, .play-card:focus-visible { transform: translateY(-4px); outline: none; }
+.play-card:focus-visible { box-shadow: 0 8px 0 #2b1b3d, 0 0 0 4px #ffffff, 0 0 0 7px #2b1b3d; }
+.play-title { font-family: var(--font-fun); font-size: clamp(2rem, 6vw, 3rem); line-height: 1; -webkit-text-stroke: 0.05em #2b1b3d; paint-order: stroke fill; text-shadow: 0 0.06em 0 #2b1b3d; }
+.play-blurb { font-weight: 700; font-size: 1.1rem; text-shadow: 0 1px 0 #2b1b3d; }
+.badge { align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: #ffe066; color: #2b1b3d; font-weight: 700; font-size: 0.8rem; border: 2px solid #2b1b3d; }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .big-letter { animation: none; } .chapter a, .play-card { transition: none; } }
+
+</style>
+</head>
+<body>
+<script>window.HUB = {"student":{"id":"b","letter":"B","color":"#ff8a1f","dark":"#c4560a","sign":"Entra!","scaryContentVersion":"realistic"},"game":{"href":"../game/index.html?student=b","draft":false,"badge":"in preparazione"},"chapters":[{"id":"fractions","title":"Officina delle frazioni","chapter":"Frazioni","blurb":"Raggi, cammini, ingranaggi, alberi di binari e frazioni egizie.","color":"#ff8a1f","draft":false,"badge":null,"href":"../officine/fractions.html?from=b"},{"id":"clock-arithmetic","title":"Officina degli orologi","chapter":"Resti e orologi","blurb":"Il nastro dei numeri avvolto su una ruota: i resti, i conti sulla ruota, i salti e le stelle, due ruote insieme, i codici che scoprono gli errori.","color":"#11878a","draft":false,"badge":"bozza","href":"../officine/clock-arithmetic.html?from=b"},{"id":"number-bases","title":"Officina dei contachilometri","chapter":"Le basi","blurb":"Il contachilometri e le sue ruote: le basi, la base 2 delle lampadine, ore e minuti, la prova del nove, il Nim e le basi strane.","color":"#8448bd","draft":false,"badge":"bozza","href":"../officine/number-bases.html?from=b"}]};</script>
+<header class="top">
+  <a class="back" href="../index.html" aria-label="Torna alla giungla">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+  </a>
+  <div class="who"><span class="big-letter" id="letter">?</span><h1 id="hello">Ciao!</h1></div>
+</header>
+<main>
+  <div id="play-slot"></div>
+  <p class="lead">Scegli dove andare oggi.</p>
+  <ul class="chapters" id="chapters"></ul>
+</main>
+<script data-src="hub/hub.js">
+/* Pagina dello studente: riceve window.HUB = { student, game, chapters } dal build. */
+(function () {
+  'use strict';
+  const hub = window.HUB || { student: { letter: '?', color: '#ff8a1f' }, chapters: [] };
+  const student = hub.student;
+  document.documentElement.style.setProperty('--student', student.color);
+  document.title = `Manbassa: ${student.letter}`;
+  document.getElementById('letter').textContent = student.letter;
+  document.getElementById('hello').textContent = `Ciao ${student.letter}!`;
+  // Il gioco della giungla, se lo studente ce l'ha: una carta grande sopra i capitoli.
+  if (hub.game) {
+    const playLink = document.createElement('a');
+    playLink.className = 'play-card';
+    playLink.href = hub.game.href;
+    const playTitle = document.createElement('span'); playTitle.className = 'play-title'; playTitle.textContent = 'Gioca nella giungla';
+    const playBlurb = document.createElement('span'); playBlurb.className = 'play-blurb'; playBlurb.textContent = 'Salta, arrampicati, vola con le liane.';
+    playLink.append(playTitle, playBlurb);
+    const gameBadgeText = hub.game.draft ? 'bozza' : hub.game.badge;
+    if (gameBadgeText) { const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = gameBadgeText; playLink.append(badge); }
+    document.getElementById('play-slot').append(playLink);
+  }
+  const chapterList = document.getElementById('chapters');
+  for (const chapter of hub.chapters) {
+    const listItem = document.createElement('li');
+    listItem.className = 'chapter';
+    const link = document.createElement('a');
+    link.href = chapter.href;
+    link.style.setProperty('--c', chapter.color || student.color);
+    const name = document.createElement('span'); name.className = 'name'; name.textContent = chapter.chapter;
+    const title = document.createElement('span'); title.className = 'title'; title.textContent = chapter.title;
+    const blurb = document.createElement('span'); blurb.className = 'blurb'; blurb.textContent = chapter.blurb || '';
+    link.append(name, title, blurb);
+    const chapterBadgeText = chapter.draft ? 'bozza' : chapter.badge;
+    if (chapterBadgeText) { const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = chapterBadgeText; link.append(badge); }
+    listItem.append(link);
+    chapterList.append(listItem);
+  }
+})();
+
+</script>
+</body>
+</html>
